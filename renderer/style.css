@@ -79,6 +79,8 @@ body {
   user-select: none;
 }
 
+html[data-localizing] body { visibility: hidden; }
+
 /* ── 타이틀바 ─────────────────────────────── */
 .titlebar {
   -webkit-app-region: drag;
@@ -100,7 +102,6 @@ body {
   white-space: nowrap;
 }
 
-.logo { color: var(--accent); font-size: 15px; }
 
 .titlebar-actions {
   -webkit-app-region: no-drag;
@@ -129,7 +130,13 @@ select, input[type="text"], input[type="search"] {
   font: inherit;
 }
 
-#theme, #sort, #terminal, #look-font, #setup-list select {
+.language-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.language-picker select, #theme, #sort, #terminal, #look-font, #setup-list select {
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -314,8 +321,9 @@ select, input[type="text"], input[type="search"] {
 .compact .card:is(:hover, :focus-within, .selected) .recent { display: none; }
 @container (max-width: 385px) {
   .live + .hidden-live span { display: none; }
-  .compact .card:has(.live + .hidden-live) [data-short] span { display: none; }
-  .compact .card:has(.live + .hidden-live) [data-short]::after { content: attr(data-short); }
+  .live + .hidden-live::after { content: attr(data-short); }
+  .compact .card:has(.live + .hidden-live) button[data-short] span { display: none; }
+  .compact .card:has(.live + .hidden-live) button[data-short]::after { content: attr(data-short); }
 }
 .compact .card-actions:has(input) { width: 170px; }
 .compact .card:has(.card-title input) .card-actions { display: none; }
@@ -555,12 +563,28 @@ dialog.backdrop {
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
 }
-#settings-title {
-  margin: 0;
-  padding: var(--settings-gap) var(--settings-inset);
+.settings-heading {
+  padding: var(--space-lg) var(--settings-inset);
   border-bottom: 1px solid var(--border);
-  outline: none;
 }
+#settings-title { margin: 0; outline: none; }
+#about-jump { font-size: var(--font-label); padding: var(--space-xs) var(--space-md); }
+.about-row:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+#about { gap: var(--space-lg); overflow-wrap: anywhere; }
+#about-title { width: fit-content; }
+#about-update { margin-left: auto; }
+#update-status:empty { display: none; }
+#about-sponsor button {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid transparent;
+}
+#about-sponsor button:hover { border-color: currentColor; }
 .settings-body {
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -770,4 +794,6 @@ input[type="radio"]:disabled { border-radius: 50%; }
 @media (max-width: 790px) {
   .titlebar { gap: var(--space-sm); padding-left: var(--space-md); }
   .titlebar-actions { gap: var(--space-xs); }
+  html:not(:lang(ko)) .toolbar button, html:not(:lang(ko)) .toolbar #sort { padding-inline: var(--space-sm); }
+  html:not(:lang(ko)) #apply-update { padding-inline: var(--space-md); font-size: var(--font-label); }
 }

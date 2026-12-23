@@ -276,3 +276,9 @@
   font-weight: 700;
 }
 .slim .quick-row .launch:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+
+html:not(:lang(ko)) .slim .quick-row .launch {
+  font-size: var(--font-small);
+  letter-spacing: -0.03em;
+}
+html:not(:lang(ko)) .slim #sessions { scrollbar-width: none; }

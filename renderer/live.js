@@ -20,11 +20,15 @@ let reading = false;
 
 closeButton.addEventListener('click', () => window.api.toggleLive());
 
+function translateSlimButton(slim) {
+  slimButton.title = slim ? t('펼치기') : t('얇게 접기');
+  slimButton.setAttribute('aria-label', slimButton.title);
+}
+
 function setSlim(slim) {
   if (document.body.classList.contains('slim') === slim) return;
   document.body.classList.toggle('slim', slim);
-  slimButton.title = slim ? '펼치기' : '얇게 접기';
-  slimButton.setAttribute('aria-label', slimButton.title);
+  translateSlimButton(slim);
   slimButton.setAttribute('aria-expanded', String(!slim));
   if (slim && !document.activeElement.matches('.session')) list.scrollTop = 0;
   document.activeElement.closest('.session')?.scrollIntoView({ block: 'nearest' });
@@ -42,7 +46,7 @@ slimButton.addEventListener('click', async () => {
   try {
     await window.api.setSlim(slim);
   } catch {
-    if (version === slimVersion) notify('옆 목록 너비를 저장하지 못했습니다');
+    if (version === slimVersion) notify(t('옆 목록 너비를 저장하지 못했습니다'));
   } finally {
     savingSlim--;
   }
@@ -88,7 +92,7 @@ function firstTwo(title) {
 
 function sessionButton({ pid, dir, title, name, status, group, color }) {
   const state = status === 'waiting' ? 'waiting' : status === 'busy' ? 'busy' : 'idle';
-  const label = { waiting: '답 기다림', busy: '작업 중', idle: '켜짐' }[state];
+  const label = { waiting: t('답 기다림'), busy: t('작업 중'), idle: t('켜짐') }[state];
   const button = document.createElement('button');
   button.className = 'session ' + state;
   button.dataset.pid = pid;
@@ -108,7 +112,7 @@ function sessionButton({ pid, dir, title, name, status, group, color }) {
     } catch {
       // 연결 오류도 같은 안내를 쓴다.
     }
-    notify('탭으로 이동하지 못했습니다');
+    notify(t('탭으로 이동하지 못했습니다'));
   });
   return button;
 }
@@ -117,7 +121,7 @@ document.querySelector('#show-launcher').addEventListener('click', async () => {
   try {
     await window.api.showLauncher();
   } catch {
-    notify('런처를 열지 못했습니다');
+    notify(t('런처를 열지 못했습니다'));
   }
 });
 
@@ -134,7 +138,7 @@ toggle.addEventListener('click', async () => {
   try {
     await window.api.setQuickOpen(open);
   } catch {
-    if (version === openVersion) notify('접기 설정을 저장하지 못했습니다');
+    if (version === openVersion) notify(t('접기 설정을 저장하지 못했습니다'));
   } finally {
     saving--;
   }
@@ -155,7 +159,9 @@ list.addEventListener('mouseleave', () => {
 
 function setLaunching(button, busy) {
   button.disabled = busy;
-  button.textContent = busy ? '켜는 중' : '켜기';
+  const label = busy ? t('켜는 중') : t('켜기');
+  button.setAttribute('aria-label', busy ? label : button.title);
+  button.replaceChildren(element('span', 'full-title', label), element('span', 'short-title', busy ? '…' : t('켜기')));
 }
 
 async function launch(dir) {
@@ -182,7 +188,7 @@ async function launch(dir) {
   } catch {
     clearTimeout(timer);
     reset();
-    notify('켜지 못했습니다');
+    notify(t('켜지 못했습니다'));
   }
 }
 
@@ -195,14 +201,14 @@ function quickRow({ dir, title, favorite, color }) {
   choose.setAttribute('aria-pressed', String(selectedDir === dir));
 
   const star = element('button', 'quick-star' + (favorite ? ' on' : ''), favorite ? '★' : '☆');
-  star.title = favorite ? '별표 빼기' : '별표 붙이기';
+  star.title = favorite ? t('별표 빼기') : t('별표 붙이기');
   star.setAttribute('aria-label', `${title} ${star.title}`);
   star.addEventListener('click', async () => {
     try {
       await window.api.setFavorite(dir, !favorite);
-      notify(favorite ? '별표를 뺐습니다' : '별표를 붙였습니다');
+      notify(favorite ? t('별표를 뺐습니다') : t('별표를 붙였습니다'));
     } catch {
-      notify('별표를 바꾸지 못했습니다');
+      notify(t('별표를 바꾸지 못했습니다'));
     }
     refresh();
   });
@@ -218,7 +224,7 @@ function quickRow({ dir, title, favorite, color }) {
   });
 
   const button = element('button', 'launch', '');
-  button.title = title + ' 켜기';
+  button.title = t('{name} 켜기', { name: title });
   setLaunching(button, pending.has(dir));
   button.addEventListener('click', () => launch(dir));
   row.append(colorStrip(color), star, choose, button);
@@ -231,7 +237,7 @@ function renderRunning(items) {
   for (const item of items) {
     if (item.group !== lastGroup) {
       lastGroup = item.group;
-      const heading = element('h3', 'live-group', item.group || '그룹 없음');
+      const heading = element('h3', 'live-group', item.group || t('그룹 없음'));
       heading.title = heading.textContent;
       if (item.group) heading.prepend(colorStrip(item.color));
       content.append(heading);
@@ -240,7 +246,7 @@ function renderRunning(items) {
   }
   if (!items.length) {
     const empty = element('p', 'live-empty', '');
-    empty.append(element('span', 'full-empty', '켜진 프로젝트가 없습니다'), element('span', 'short-title', '없음'));
+    empty.append(element('span', 'full-empty', t('켜진 프로젝트가 없습니다')), element('span', 'short-title', t('없음')));
     content.append(empty);
   }
   document.querySelector('#count').textContent = items.length;
@@ -266,7 +272,7 @@ function render(items) {
   renderRunning(items.running);
   quick.replaceChildren(...items.quick.map(quickRow));
   document.querySelector('#star-count').textContent = items.quick.filter(item => item.favorite).length;
-  if (!items.quick.length) quick.append(element('p', 'live-empty', '별표하면 여기에 보입니다'));
+  if (!items.quick.length) quick.append(element('p', 'live-empty', t('별표하면 여기에 보입니다')));
   if (index >= 0) {
     const rows = visibleRows();
     const same = rows.find(row => chosen.dataset.pid
@@ -296,6 +302,17 @@ document.addEventListener('keydown', event => {
   row.focus();
 });
 
+document.addEventListener('languagechange', () => {
+  translateSlimButton(document.body.classList.contains('slim'));
+  notice.textContent = '';
+  if (previous) {
+    const [running, quick] = JSON.parse(previous);
+    render({ running, quick });
+  } else {
+    refresh();
+  }
+});
+
 async function refresh() {
   if (reading || document.hidden) return; // 숨어 있는 동안에는 쉬고, 보이면 바로 읽는다
   reading = true;
@@ -313,7 +330,7 @@ async function refresh() {
     render(items);
     previous = snapshot;
   } catch {
-    if (previous === undefined) running.textContent = '목록을 다시 읽는 중입니다';
+    if (previous === undefined) running.textContent = t('목록을 다시 읽는 중입니다');
   } finally {
     reading = false;
   }

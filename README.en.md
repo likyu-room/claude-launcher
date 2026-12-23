@@ -13,7 +13,7 @@
 
 **[⬇ Download the installer](https://github.com/likyu-room/claude-launcher/releases/latest)** · [한국어](README.md)
 
-<img src="docs/main.png" alt="Launcher showing projects as cards in groups, with running and waiting sessions marked, next to the side list">
+<img src="docs/main.en.png" alt="Launcher showing projects as cards in groups, with running and waiting sessions marked, next to the side list">
 
 </div>
 
@@ -26,7 +26,7 @@
 - **Continue from anywhere.** Turn on one setting and every session starts with Claude Code Remote Control.
 - **Easy on the eyes.** Light and dark themes, three terminal looks, and six bundled monospace fonts.
 
-<img src="docs/terminal.png" alt="Terminal with a colored tab per project and the thin side strip docked next to it">
+<img src="docs/terminal.en.png" alt="Terminal with a colored tab per project and the thin side strip docked next to it">
 
 <sub>Projects and conversations in the screenshots are made-up examples.</sub>
 
@@ -40,9 +40,11 @@
 
 **If it helps you, please give it a ⭐ Star.** Found a problem? [Open an issue](https://github.com/likyu-room/claude-launcher/issues).
 
-## Language
+## Languages
 
-The app is currently in Korean. English and other languages are on the way.
+English, 한국어, 日本語, 简体中文, 繁體中文, Español, Français, Deutsch, Português (Brasil), Русский.
+
+The launcher follows your Windows language. Change it any time under `Settings → Language`. Translations other than Korean are AI-made and have not been checked by native speakers, so corrections are welcome: edit a file in [`locales`](locales) or [open an issue](https://github.com/likyu-room/claude-launcher/issues).
 
 ## Privacy
 

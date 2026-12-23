@@ -22,9 +22,11 @@ const DATA_DIR = () =>
 
 const SETTINGS_FILE = () => path.join(DATA_DIR(), 'settings.json');
 
+const { t, setWords, resolveLanguage, languages } = require('./i18n');
 const THEMES = ['system', 'light', 'dark'];
 const DEFAULT_SETTINGS = {
   theme: 'dark',
+  language: 'system',
   roots: [],               // 이 안의 폴더들이 프로젝트
   projects: [],            // 그 자체가 프로젝트 하나인 폴더
   terminal: 'wt',          // 'wt' | 'powershell' | 'cmd'
@@ -64,6 +66,7 @@ function loadSettings() {
       settingsCache.setupDone = false;
     }
   }
+  if (!languages.includes(settingsCache.language)) settingsCache.language = DEFAULT_SETTINGS.language;
   if (!THEMES.includes(settingsCache.theme)) settingsCache.theme = DEFAULT_SETTINGS.theme;
   return settingsCache;
 }
@@ -127,7 +130,7 @@ function syncLook() {
   const file = terminalSettingsFile();
   // 꾸미지 않고, 전에 꾸민 흔적도 없으면 터미널 설정은 열어 보기만 하고 둔다
   if (!currentLook() && !(file && fs.existsSync(path.join(path.dirname(file), 'settings.before-launcher.json')))) return '';
-  if (!file) return '윈도우 터미널 설정 파일을 찾지 못했습니다';
+  if (!file) return { type: 'missing' };
   try {
     const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
     const wt = JSON.parse(raw);
@@ -148,7 +151,7 @@ function syncLook() {
     return '';
   } catch (e) {
     console.error('터미널 모양 적용 실패:', e);
-    return `터미널 모양을 적용하지 못했습니다: ${e.message}`;
+    return { type: 'apply', message: e.message };
   }
 }
 
@@ -242,7 +245,12 @@ async function finishSetup({ roots, projects, decorate }) {
     roots: clean(roots),
     projects: clean(projects),
     terminal: hasTerminal ? 'wt' : 'powershell',
-    look: { ...DEFAULT_SETTINGS.look, id: decorate && hasTerminal ? null : '' },
+    look: {
+      ...DEFAULT_SETTINGS.look,
+      id: decorate && hasTerminal ? null : '',
+      // 기본 글꼴은 한글용이라 키릴 문자 등이 벌어진다. 한국어가 아니면 터미널에 원래 든 글꼴로 시작한다
+      ...(resolveLanguage(loadSettings().language, app.getLocale()) === 'ko' ? {} : { font: 'Cascadia Mono' })
+    },
     setupDone: true
   });
   await ensureFont();
@@ -467,9 +475,9 @@ const FONTS = {
   'Jetendard': ['Jetendard', '요즘 앱 느낌', '프리텐다드 한글과 JetBrains Mono 영어를 합쳤습니다. 글자 사이가 넓은 편입니다.'],
   'Monoplex KR': ['Monoplex KR', '단정한 고딕', '한글과 영어의 굵기가 고르고 차분합니다.'],
   'D2Coding': ['D2Coding', '또렷한 코딩용', '네이버가 만들었습니다. 작은 글씨도 또렷하고 1, l, I 처럼 헷갈리는 글자가 잘 구별됩니다.'],
-  'GalmuriMono11': ['갈무리', '게임기 도트', '닌텐도 DS 글씨에서 따온 가벼운 도트입니다.' + PIXEL],
-  'NeoDunggeunmo Code': ['네오둥근모', '옛날 컴퓨터 도트', '옛 컴퓨터 화면의 둥근 도트입니다. 복고풍을 좋아하면 잘 맞습니다.' + PIXEL],
-  'Mulmaru Mono': ['물마루', '통통한 도트', '굵고 둥글어 귀엽습니다. 게임에 어울리게 만든 글꼴입니다.' + PIXEL],
+  'GalmuriMono11': ['갈무리', '게임기 도트', '닌텐도 DS 글씨에서 따온 가벼운 도트입니다.', PIXEL],
+  'NeoDunggeunmo Code': ['네오둥근모', '옛날 컴퓨터 도트', '옛 컴퓨터 화면의 둥근 도트입니다. 복고풍을 좋아하면 잘 맞습니다.', PIXEL],
+  'Mulmaru Mono': ['물마루', '통통한 도트', '굵고 둥글어 귀엽습니다. 게임에 어울리게 만든 글꼴입니다.', PIXEL],
   'Cascadia Mono': ['Cascadia Mono', '윈도우 터미널 기본', '윈도우 터미널에 처음부터 들어 있는 영어 글꼴입니다.'],
   'Cascadia Code': ['Cascadia Code', '기호를 이어 그림', 'Cascadia Mono와 같은 모양이고, => 같은 기호를 하나로 이어 보여 줍니다.'],
   'Consolas': ['Consolas', '익숙한 영어', '윈도우에서 오래 쓰인 영어 글꼴입니다.'],
@@ -524,7 +532,7 @@ function listFonts() {
         try {
           const found = new Map(JSON.parse(stdout).map((f) => [f.face, f]));
           resolve(Object.entries(FONTS).filter(([face]) => found.has(face) || BUNDLED[face])
-            .map(([face, [label, feel, intro]]) => ({ face, label, feel, intro, installed: found.has(face),
+            .map(([face, [label, feel, intro, pixel]]) => ({ face, label, feel, intro, pixel, installed: found.has(face),
               hangul: found.has(face) ? found.get(face).hangul : true, file: BUNDLED[face]?.[0][1] })));
         } catch {
           fontList = null; // 다음에 설정을 열 때 다시 읽는다
@@ -618,7 +626,8 @@ function launchProject(dirPath, remote) {
 
 // 창이 열리지 못한 채 앱이 조용히 종료되는 것을 막고, 원인을 눈에 보이게 남긴다
 function reportFatal(where, err) {
-  const message = `${where}\n\n${err && err.stack ? err.stack : err}`;
+  const detail = err && err.stack ? err.stack : err;
+  const message = `${where}\n\n${detail}`;
   console.error(message);
   try {
     fs.mkdirSync(DATA_DIR(), { recursive: true });
@@ -628,7 +637,7 @@ function reportFatal(where, err) {
       'utf8'
     );
   } catch { /* 로그조차 못 남기면 다이얼로그로만 알린다 */ }
-  dialog.showErrorBox('런처 오류', message);
+  dialog.showErrorBox(t('런처 오류'), `${t(where)}\n\n${detail}`);
 }
 
 process.on('uncaughtException', (err) => reportFatal('처리되지 않은 예외', err));
@@ -652,14 +661,19 @@ async function createTray() {
     console.error('트레이 아이콘을 만들지 못함 — X 를 누르면 예전처럼 꺼진다:', e);
     return;
   }
-  tray.setToolTip('Claude 프로젝트 런처');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: '열기', click: showWindow },
-    { label: '옆 목록', click: () => setLive(!loadSettings().live.open) },
-    { type: 'separator' },
-    { label: '종료', click: () => app.quit() }
-  ]));
+  updateTray();
   tray.on('click', showWindow);
+}
+
+function updateTray() {
+  if (!tray) return;
+  tray.setToolTip(t('Claude 프로젝트 런처'));
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: t('열기'), click: showWindow },
+    { label: t('옆 목록'), click: () => setLive(!loadSettings().live.open) },
+    { type: 'separator' },
+    { label: t('종료'), click: () => app.quit() }
+  ]));
 }
 
 function showWindow() {
@@ -885,7 +899,7 @@ function createLive() {
     y: area.y + 16,
     minWidth: slim ? SLIM_WIDTH : LIVE_MIN_WIDTH,
     minHeight: 160,
-    title: '옆 목록',
+    title: t('옆 목록'),
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: windowColors().color,
     show: false,
@@ -974,8 +988,31 @@ function createWindow() {
 // ── 업데이트 ────────────────────────────────
 // 설치한 런처만 깃허브 릴리스에서 새 버전을 찾아 미리 받아 둔다. 적용은 사용자가 누르거나 런처를 종료할 때 한다
 let updater = null;
+// 정보 칸에서 여는 주소. 화면은 이름만 보내고 주소는 여기 적힌 것만 연다. 후원 주소가 비어 있으면 단추를 숨긴다
+const REPO = 'https://github.com/likyu-room/claude-launcher';
+const LINKS = {
+  star: REPO,
+  releases: `${REPO}/releases`,
+  issues: `${REPO}/issues`,
+  license: `${REPO}/blob/main/LICENSE`,
+  sponsor: ''
+};
+
 let updateVersion = '';
 let applying = false;
+
+// off: 설치본이 아님, latest: 최신, downloading: 받는 중, ready: 적용할 수 있음, error: 확인하지 못함
+async function checkUpdate() {
+  if (!updater) return { state: 'off' };
+  if (updateVersion) return { state: 'ready', version: updateVersion };
+  try {
+    const found = await updater.checkForUpdates();
+    if (updateVersion) return { state: 'ready', version: updateVersion };
+    return found?.isUpdateAvailable ? { state: 'downloading', version: found.updateInfo.version } : { state: 'latest' };
+  } catch {
+    return { state: 'error' };
+  }
+}
 
 function startUpdates() {
   if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
@@ -1008,6 +1045,16 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow);
 
   app.whenReady().then(async () => {
+    const locale = app.getLocale();
+    const languageInfo = () => {
+      const { language } = loadSettings();
+      const resolved = resolveLanguage(language, locale);
+      // 번역이 빠진 글은 영어로 보인다
+      const words = resolved === 'ko' ? {} : { ...require('./locales/en.json'), ...require(`./locales/${resolved}.json`) };
+      return { language, resolved, words };
+    };
+    setWords(languageInfo().words);
+    ipcMain.on('language:get', (event) => { event.returnValue = languageInfo(); });
     nativeTheme.themeSource = loadSettings().theme;
     nativeTheme.on('updated', updateWindowColors);
     if (!fs.existsSync(SETTINGS_FILE())) saveSettings({ setupDone: false });
@@ -1020,12 +1067,23 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('folder:kind', (_e, dir) => folderKind(String(dir), fs.existsSync));
     ipcMain.handle('settings:set', async (_e, input) => {
       const patch = Object.fromEntries(Object.entries(input || {}).filter(([key]) => Object.hasOwn(DEFAULT_SETTINGS, key)));
+      if (Object.hasOwn(patch, 'language') && !languages.includes(patch.language)) {
+        throw new Error(t('지원하지 않는 언어입니다.'));
+      }
       if (Object.hasOwn(patch, 'theme')) {
-        if (!THEMES.includes(patch.theme)) throw new Error('지원하지 않는 런처 화면 설정입니다.');
+        if (!THEMES.includes(patch.theme)) throw new Error(t('지원하지 않는 런처 화면 설정입니다.'));
         nativeTheme.themeSource = patch.theme;
       }
       if (patch.groups) patch.groupColors = assignColors(patch.groups, loadSettings().groupColors);
       const saved = saveSettings(patch);
+      if (patch.language) {
+        const info = languageInfo();
+        setWords(info.words);
+        updateTray();
+        for (const win of [mainWin, liveWin]) {
+          if (win && !win.isDestroyed()) win.webContents.send('language:changed', info);
+        }
+      }
       if (patch.look) await ensureFont();
       return patch.look || patch.terminal ? { ...saved, lookError: syncLook() } : saved;
     });
@@ -1043,17 +1101,22 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('live:slim', (_e, slim) => setSlim(Boolean(slim)));
     ipcMain.handle('live:launch', async (_e, dirPath) => {
       // 목록에 보여 준 것만 켠다
-      if (!(await liveItems()).quick.some((q) => q.dir === dirPath)) throw new Error('목록에 없는 프로젝트입니다.');
+      if (!(await liveItems()).quick.some((q) => q.dir === dirPath)) throw new Error(t('목록에 없는 프로젝트입니다.'));
       await launchMany([dirPath], loadSettings().remoteOnLaunch);
       return true;
     });
     ipcMain.handle('live:favorite', async (_e, dirPath, on) => {
-      if (!(await liveItems()).quick.some((q) => q.dir === dirPath)) throw new Error('목록에 없는 프로젝트입니다.');
+      if (!(await liveItems()).quick.some((q) => q.dir === dirPath)) throw new Error(t('목록에 없는 프로젝트입니다.'));
       const others = loadSettings().favorites.filter((f) => f.toLowerCase() !== dirPath.toLowerCase());
       const { favorites } = saveSettings({ favorites: on ? [...others, dirPath] : others });
       mainWin?.webContents.send('favorites:changed', favorites); // 런처 창이 옛 별표로 덮어쓰지 않게 알린다
     });
     ipcMain.handle('update:version', () => updateVersion);
+    ipcMain.handle('update:check', checkUpdate);
+    ipcMain.handle('app:about', () => ({ version: app.getVersion(), links: Object.keys(LINKS).filter((name) => LINKS[name]) }));
+    ipcMain.handle('link:open', (_e, name) => {
+      if (Object.hasOwn(LINKS, name) && LINKS[name]) return shell.openExternal(LINKS[name]);
+    });
     ipcMain.handle('update:apply', () => {
       if (!updateVersion) return;
       applying = true;
@@ -1073,7 +1136,7 @@ if (!app.requestSingleInstanceLock()) {
       return true;
     });
 
-    ipcMain.handle('project:reveal', (_e, dirPath) => (isProjectDir(dirPath) ? shell.openPath(dirPath) : '폴더를 찾지 못했습니다'));
+    ipcMain.handle('project:reveal', (_e, dirPath) => (isProjectDir(dirPath) ? shell.openPath(dirPath) : t('폴더를 찾지 못했습니다')));
 
     ipcMain.handle('code:installed', () => Boolean(findCode()));
     ipcMain.handle('project:code', (_e, dirPath) => {
@@ -1088,7 +1151,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('dialog:pickFolder', async (e) => {
       const win = BrowserWindow.fromWebContents(e.sender);
       const res = await dialog.showOpenDialog(win, {
-        title: '프로젝트 루트 폴더 선택',
+        title: t('프로젝트 루트 폴더 선택'),
         properties: ['openDirectory']
       });
       return res.canceled ? null : res.filePaths[0];
@@ -1096,9 +1159,9 @@ if (!app.requestSingleInstanceLock()) {
 
     ipcMain.handle('dialog:pickImage', async (e) => {
       const res = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-        title: '배경 그림 선택',
+        title: t('배경 그림 선택'),
         properties: ['openFile'],
-        filters: [{ name: '그림', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp'] }]
+        filters: [{ name: t('그림'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp'] }]
       });
       return res.canceled ? null : res.filePaths[0];
     });

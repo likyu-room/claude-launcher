@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-localizing>
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
@@ -9,7 +9,7 @@
 <body>
   <header class="titlebar">
     <div class="brand">
-      <span class="logo">◤</span>
+      <img class="logo" src="../build/icon.ico" width="22" height="22" alt="">
       <span>Claude 프로젝트 런처</span>
     </div>
     <div class="titlebar-actions">
@@ -55,7 +55,14 @@
   <dialog id="setup" class="backdrop" closedby="none" aria-labelledby="setup-title" aria-describedby="setup-help">
     <section class="modal">
       <header>
-        <h2 id="setup-title" tabindex="-1" autofocus>처음 준비</h2>
+        <div class="look-heading">
+          <h2 id="setup-title" tabindex="-1" autofocus>처음 준비</h2>
+          <label class="language-picker">언어 (Language)
+            <select id="setup-language">
+              <option value="system">시스템 설정에 맞춤</option>
+            </select>
+          </label>
+        </div>
         <p id="setup-help" class="muted">여기서 고른 것은 나중에 설정에서 바꿀 수 있습니다.</p>
       </header>
       <div class="settings-body">
@@ -110,17 +117,25 @@
       </div>
       <div class="modal-actions">
         <button id="batch-cancel" class="ghost-btn">취소</button>
-        <button id="batch-launch" class="primary-btn" disabled>0개 켜기</button>
+        <button id="batch-launch" class="primary-btn" disabled></button>
       </div>
     </section>
   </dialog>
 
   <dialog id="settings-backdrop" class="backdrop" aria-labelledby="settings-title">
     <section class="modal">
-      <h2 id="settings-title" tabindex="-1" autofocus>설정</h2>
+      <div class="settings-heading look-heading">
+        <h2 id="settings-title" tabindex="-1" autofocus>설정</h2>
+        <button id="about-jump" class="ghost-btn" aria-controls="about" title="정보로 이동" hidden></button>
+      </div>
 
       <div class="settings-body">
         <section class="settings-section">
+          <label class="language-picker">언어 (Language)
+            <select id="language">
+              <option value="system">시스템 설정에 맞춤</option>
+            </select>
+          </label>
           <div class="look-heading">
             <h3><label for="theme">런처 화면</label></h3>
             <select id="theme" aria-describedby="theme-help">
@@ -211,6 +226,30 @@
             </div>
           </fieldset>
         </section>
+        <section id="about" class="settings-section" aria-labelledby="about-title">
+          <h3 id="about-title" tabindex="-1">정보</h3>
+          <div class="about-row">
+            <img src="../build/icon.ico" width="36" height="36" alt="">
+            <div>
+              <strong>클로드 런처</strong>
+              <p id="about-version" class="muted"></p>
+            </div>
+            <button id="about-update" class="ghost-btn">업데이트 확인</button>
+          </div>
+          <p id="update-status" role="status"></p>
+          <div class="about-row">
+            <p>만든 사람 <strong>likyu-room</strong></p>
+            <button class="ghost-btn" data-link="star" title="깃허브 화면의 Star를 누르면 됩니다" hidden><span aria-hidden="true">★</span> 깃허브에서 별 주기</button>
+            <button class="ghost-btn" data-link="releases" hidden>바뀐 내용</button>
+            <button class="ghost-btn" data-link="issues" hidden>문제 알리기</button>
+            <button class="ghost-btn" data-link="license" hidden>라이선스(MIT)</button>
+          </div>
+          <div id="about-sponsor" class="about-row" hidden>
+            <button class="ghost-btn" data-link="sponsor" hidden><span aria-hidden="true">♥</span> 후원하기</button>
+            <p class="muted">런처가 도움이 됐다면 커피 한 잔으로 응원해 주세요.</p>
+          </div>
+          <p class="muted">개인이 만든 도구이며 Anthropic의 공식 제품이 아닙니다.</p>
+        </section>
       </div>
 
       <div class="modal-actions">
@@ -234,6 +273,7 @@
   </template>
 
   <script src="terminal-style.js"></script>
+  <script src="../i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

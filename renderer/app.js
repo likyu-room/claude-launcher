@@ -121,15 +121,15 @@ function render() {
   }));
 
   el.newGroupDrop.classList.remove('naming');
-  el.newGroupDrop.textContent = '＋ 여기에 놓으면 새 그룹';
+  el.newGroupDrop.textContent = t('＋ 여기에 놓으면 새 그룹');
 
   el.grid.classList.toggle('compact', settings.compact);
   $('#compact').setAttribute('aria-pressed', String(settings.compact));
   const collapse = $('#collapse-all');
   collapse.disabled = !showHeaders || !!q;
   collapse.textContent = showHeaders && !q && sorted.every((p) => settings.collapsed.includes(groupOf(p)))
-    ? '모두 펼치기' : '모두 접기';
-  collapse.title = q ? '검색 중에는 모든 그룹을 펼쳐 둡니다' : '모든 그룹을 접거나 펼칩니다';
+    ? t('모두 펼치기') : t('모두 접기');
+  collapse.title = q ? t('검색 중에는 모든 그룹을 펼쳐 둡니다') : t('모든 그룹을 접거나 펼칩니다');
   $('#live-count').textContent = projects.filter((p) => sessionsOf(p).length).length;
   el.grid.replaceChildren(...nodes);
   el.grid.classList.toggle('hidden', nodes.length === 0);
@@ -147,8 +147,10 @@ function renderStatus() {
   }
   const q = el.search.value.trim();
   el.status.textContent = visible.length === projects.length
-    ? `프로젝트 ${projects.length}개`
-    : `${q ? '검색 결과' : '펼친 프로젝트'} ${visible.length}개 / 전체 ${projects.length}개`;
+    ? t('프로젝트 {count}개', { count: projects.length })
+    : t('{view} {count}개 / 전체 {total}개', {
+      view: q ? t('검색 결과') : t('펼친 프로젝트'), count: visible.length, total: projects.length
+    });
 }
 
 function groupHeader(name, count, collapsed) {
@@ -168,7 +170,7 @@ function groupHeader(name, count, collapsed) {
       ? look.groupColors[index % look.groupColors.length] : look.noGroupColor });
     label.append(dot);
   }
-  label.append(name || '그룹 없음');
+  label.append(name || t('그룹 없음'));
 
   const c = document.createElement('span');
   c.className = 'count';
@@ -181,12 +183,12 @@ function groupHeader(name, count, collapsed) {
   if (name) {
     const edit = document.createElement('button');
     edit.className = 'header-btn';
-    edit.textContent = '이름 바꾸기';
+    edit.textContent = t('이름 바꾸기');
     edit.addEventListener('click', (e) => {
       e.stopPropagation();
       inlineInput(h, {
         value: name,
-        placeholder: '그룹 이름 (비우면 그룹 해제)',
+        placeholder: t('그룹 이름 (비우면 그룹 해제)'),
         onCommit: (v) => renameGroup(name, v)
       });
     });
@@ -201,7 +203,7 @@ function card(p) {
   node.dataset.path = p.path;
 
   const sessions = sessionsOf(p);
-  node.title = '방향키로 이동 · Enter로 켜기 또는 그 탭으로 가기 · 끌어서 그룹 이동';
+  node.title = t('방향키로 이동 · Enter로 켜기 또는 그 탭으로 가기 · 끌어서 그룹 이동');
 
   const title = document.createElement('div');
   title.className = 'card-title';
@@ -214,13 +216,13 @@ function card(p) {
     folder.textContent = p.name;
     title.append(folder);
   }
-  title.title = [titleOf(p), p.path, p.branch && `깃 브랜치: ${p.branch}`, p.tags.length && `종류: ${p.tags.join(', ')}`].filter(Boolean).join('\n');
+  title.title = [titleOf(p), p.path, p.branch && t('깃 브랜치: {branch}', { branch: p.branch }), p.tags.length && t('종류: {tags}', { tags: p.tags.join(', ') })].filter(Boolean).join('\n');
 
   const star = document.createElement('button');
   const isFav = settings.favorites.includes(p.path);
   star.className = 'star' + (isFav ? ' on' : '');
   star.textContent = isFav ? '★' : '☆';
-  star.title = isFav ? '즐겨찾기 해제' : '즐겨찾기';
+  star.title = isFav ? t('즐겨찾기 해제') : t('즐겨찾기');
   star.setAttribute('aria-label', star.title);
   star.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -233,11 +235,11 @@ function card(p) {
   if (sessions.length) {
     const state = sessions.some((s) => s.status === 'waiting') ? 'waiting'
       : sessions.some((s) => s.status === 'busy') ? 'busy' : 'on';
-    const label = { waiting: '답 기다림', busy: '작업 중', on: '켜짐' }[state];
+    const label = { waiting: t('답 기다림'), busy: t('작업 중'), on: t('켜짐') }[state];
     const live = document.createElement('button');
     live.className = 'live ' + state;
     live.textContent = label + (sessions.length > 1 ? ' ×' + sessions.length : '');
-    live.title = '터미널 탭으로 가기 (Enter) · 여러 세션은 누를 때마다 다음 탭으로 이동';
+    live.title = t('터미널 탭으로 가기 (Enter) · 여러 세션은 누를 때마다 다음 탭으로 이동');
     live.addEventListener('click', (e) => {
       e.stopPropagation();
       focusRunning(p);
@@ -248,26 +250,29 @@ function card(p) {
   const hidden = hiddenSessionsOf(p);
   if (hidden.length) {
     const back = tag('', 'hidden-live');
+    const count = hidden.length;
     const detail = document.createElement('span');
-    detail.textContent = ' 켜짐';
-    back.replaceChildren('창 없이', detail, ' ' + hidden.length);
-    back.title = [back.textContent, '터미널 탭 없이 뒤에서 켜져 있는 대화입니다. 필요 없으면 웹의 대화 목록에서 끝내세요.',
-      ...hidden.map((s) => '· ' + (s.name || '이름 없는 대화'))].join('\n');
+    detail.textContent = t('창 없이 켜짐 {count}', { count });
+    back.dataset.short = t('창 없이 {count}', { count });
+    back.append(detail);
+    back.title = [back.textContent, t('터미널 탭 없이 뒤에서 켜져 있는 대화입니다. 필요 없으면 웹의 대화 목록에서 끝내세요.'),
+      ...hidden.map((s) => '· ' + (s.name || t('이름 없는 대화')))].join('\n');
     meta.appendChild(back);
   }
   const last = settings.recents[p.path];
-  const recent = tag(last ? relativeTime(last) : '기록 없음', 'recent');
-  recent.title = last ? '최근 켠 때 · ' + new Date(last).toLocaleString('ko-KR') : '최근 켠 기록이 없습니다';
+  const recent = tag(last ? relativeTime(last) : t('기록 없음'), 'recent');
+  recent.title = last ? t('최근 켠 때 · {time}', { time: new Date(last).toLocaleString(document.documentElement.lang) }) : t('최근 켠 기록이 없습니다');
 
   const actions = document.createElement('div');
   actions.className = 'card-actions';
-  actions.appendChild(miniBtn(sessions.length ? '하나 더' : '켜기', () => launch(p), '새 세션 켜기 (Ctrl+Enter)'));
-  actions.appendChild(miniBtn('폴더', () => window.api.reveal(p.path)));
-  if (hasCode) actions.appendChild(miniBtn('VS Code', () => window.api.openInCode(p.path)));
-  actions.appendChild(miniBtn('이름', () => editTitle(p), '이름 바꾸기 (F2)'));
-  actions.appendChild(miniBtn('그룹', () => inlineInput(actions, {
+  actions.appendChild(miniBtn(sessions.length ? t('하나 더') : t('켜기'), () => launch(p),
+    t('새 세션 켜기 (Ctrl+Enter)'), sessions.length ? '＋' : ''));
+  actions.appendChild(miniBtn(t('폴더'), () => window.api.reveal(p.path)));
+  if (hasCode) actions.appendChild(miniBtn('VS Code', () => window.api.openInCode(p.path), 'VS Code', 'Code'));
+  actions.appendChild(miniBtn(t('이름'), () => editTitle(p), t('이름 바꾸기 (F2)')));
+  actions.appendChild(miniBtn(t('그룹'), () => inlineInput(actions, {
     value: settings.groups[p.path] || '',
-    placeholder: '그룹 이름 (비우면 해제)',
+    placeholder: t('그룹 이름 (비우면 해제)'),
     list: 'group-names',
     onCommit: (v) => setGroup(p.path, v)
   })));
@@ -301,14 +306,14 @@ function tag(text, cls) {
   return s;
 }
 
-function miniBtn(label, onClick, hint = label) {
+function miniBtn(label, onClick, hint = label, short = '') {
   const b = document.createElement('button');
   b.className = 'mini-btn';
-  if (label === '하나 더' || label === 'VS Code') {
+  if (short) {
     const full = document.createElement('span');
     full.textContent = label;
     b.append(full);
-    b.dataset.short = label === '하나 더' ? '＋' : 'Code';
+    b.dataset.short = short;
     b.setAttribute('aria-label', label);
   } else {
     b.textContent = label;
@@ -324,11 +329,11 @@ function miniBtn(label, onClick, hint = label) {
 
 function relativeTime(ts) {
   const min = Math.floor((Date.now() - ts) / 60000);
-  if (min < 1) return '방금';
-  if (min < 60) return `${min}분 전`;
+  if (min < 1) return t('방금');
+  if (min < 60) return t('{min}분 전', { min });
   const hour = Math.floor(min / 60);
-  if (hour < 24) return `${hour}시간 전`;
-  return `${Math.floor(hour / 24)}일 전`;
+  if (hour < 24) return t('{hour}시간 전', { hour });
+  return t('{days}일 전', { days: Math.floor(hour / 24) });
 }
 
 function cardNode(dirPath) {
@@ -431,7 +436,7 @@ function askNewGroup(dirPath) {
   el.newGroupDrop.classList.add('naming');
   inlineInput(el.newGroupDrop, {
     value: '',
-    placeholder: '새 그룹 이름 입력 후 Enter (Esc 취소)',
+    placeholder: t('새 그룹 이름 입력 후 Enter (Esc 취소)'),
     list: 'group-names',
     onCommit: (v) => (v ? setGroup(dirPath, v) : render())
   });
@@ -463,8 +468,8 @@ async function focusRunning(p) {
   focusTurn[p.path] = i + 1;
   const ok = await window.api.focusSession(sessions[i].pid, p.path);
   el.status.textContent = ok
-    ? `${titleOf(p)} 창으로 전환했습니다${sessions.length > 1 ? ` (${i + 1}/${sessions.length})` : ''}`
-    : `${titleOf(p)} 창을 찾지 못했습니다 — 카드의 '하나 더' 버튼으로 새로 열 수 있어요`;
+    ? t('{name} 창으로 전환했습니다', { name: titleOf(p) }) + (sessions.length > 1 ? ` (${i + 1}/${sessions.length})` : '')
+    : t("{name} 창을 찾지 못했습니다 — 카드의 '하나 더' 버튼으로 새로 열 수 있어요", { name: titleOf(p) });
 }
 
 async function launch(p) {
@@ -480,8 +485,8 @@ async function launch(p) {
   settings = await window.api.getSettings();
   if (!isEditing()) render();
   el.status.textContent = already
-    ? `${titleOf(p)} 하나 더 열었습니다 (이미 ${already}개 켜짐)`
-    : `${titleOf(p)} ${remote ? '원격으로 ' : ''}켰습니다`;
+    ? t('{name} 하나 더 열었습니다 (이미 {count}개 켜짐)', { name: titleOf(p), count: already })
+    : remote ? t('{name} 원격으로 켰습니다', { name: titleOf(p) }) : t('{name} 켰습니다', { name: titleOf(p) });
 }
 
 async function save(patch) {
@@ -489,18 +494,97 @@ async function save(patch) {
   render();
 }
 
-// 새 버전을 다 받았을 때만 단추가 보인다
+// 설정 맨 아래 정보
+const aboutJump = $('#about-jump');
+let appVersion;
+function renderVersion() {
+  if (appVersion === undefined) return;
+  if (!appVersion) {
+    $('#about-version').textContent = t('버전을 불러오지 못했습니다.');
+    return;
+  }
+  const version = appVersion;
+  aboutJump.textContent = $('#about-version').textContent = t('버전 {version}', { version });
+  aboutJump.setAttribute('aria-label', t('버전 {version}, 정보로 이동', { version }));
+  aboutJump.hidden = false;
+}
+window.api.about().then(({ version, links }) => {
+  appVersion = version;
+  renderVersion();
+  $('#about-sponsor').hidden = !links.includes('sponsor');
+  for (const button of document.querySelectorAll('#about [data-link]')) {
+    const name = button.dataset.link;
+    button.hidden = !links.includes(name);
+    if (!button.hidden) button.addEventListener('click', () => window.api.openLink(name));
+  }
+}).catch(() => {
+  appVersion = '';
+  renderVersion();
+});
+aboutJump.addEventListener('click', () => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('#about-title').focus({ preventScroll: true });
+  $('#about').scrollIntoView({ block: 'start', behavior: reduce ? 'instant' : 'smooth' });
+});
+
+const aboutUpdate = $('#about-update');
+const topUpdate = $('#apply-update');
+const updateStatus = $('#update-status');
+let readyVersion = '';
+
+let updateState = 'idle';
+let updateVersion = '';
+function renderUpdate(state = updateState, version = updateVersion) {
+  updateState = state;
+  updateVersion = version;
+  aboutUpdate.textContent = state === 'applying' ? t('적용하는 중')
+    : state === 'ready' ? t('새 버전 {version} 적용', { version }) : t('업데이트 확인');
+  if (!topUpdate.hidden) topUpdate.textContent = aboutUpdate.textContent;
+  updateStatus.textContent = {
+    idle: '',
+    checking: t('업데이트를 확인하고 있습니다.'),
+    applying: t('새 버전을 적용하고 있습니다.'),
+    ready: t('새 버전 {version}을 다 받았습니다. 적용하면 런처가 다시 켜집니다.', { version }),
+    failed: t('적용하지 못했습니다. 업데이트를 다시 확인하세요.'),
+    latest: t('최신 버전입니다.'),
+    downloading: version ? t('새 버전 {version}을 받고 있습니다.', { version }) : t('새 버전을 받고 있습니다.'),
+    off: t('설치한 런처에서만 업데이트할 수 있습니다.'),
+    error: t('확인하지 못했습니다. 인터넷 연결을 확인하세요.')
+  }[state];
+}
+
 function showUpdate(version) {
-  $('#apply-update').hidden = !version;
-  $('#apply-update').disabled = false;
-  if (version) $('#apply-update').textContent = `새 버전 ${version} 적용`;
+  readyVersion = version;
+  topUpdate.hidden = !version;
+  topUpdate.disabled = aboutUpdate.disabled = false;
+  aboutUpdate.className = version ? 'primary-btn' : 'ghost-btn';
+  renderUpdate(version ? 'ready' : 'failed', version);
 }
 window.api.onUpdate(showUpdate);
-window.api.updateVersion().then(showUpdate).catch(() => {});
-$('#apply-update').addEventListener('click', (e) => {
-  e.currentTarget.disabled = true;
-  e.currentTarget.textContent = '적용하는 중';
-  window.api.applyUpdate();
+window.api.updateVersion().then((version) => {
+  if (version && !readyVersion) showUpdate(version);
+}).catch(() => {});
+
+async function applyUpdate() {
+  topUpdate.disabled = aboutUpdate.disabled = true;
+  renderUpdate('applying');
+  try {
+    await window.api.applyUpdate();
+  } catch {
+    showUpdate('');
+  }
+}
+topUpdate.addEventListener('click', applyUpdate);
+aboutUpdate.addEventListener('click', async () => {
+  if (readyVersion) return applyUpdate();
+  aboutUpdate.disabled = true;
+  renderUpdate('checking');
+  const { state, version } = await window.api.checkUpdate().catch(() => ({ state: 'error' }));
+  // 확인하는 사이에 다운로드 완료 알림이 왔다면 적용 상태를 유지한다.
+  if (readyVersion) return;
+  if (state === 'ready') return showUpdate(version);
+  aboutUpdate.disabled = false;
+  renderUpdate(state, version);
 });
 
 // 옆 목록에서 별표를 바꿨을 때
@@ -522,7 +606,7 @@ function editTitle(p) {
   if (!title) return;
   inlineInput(title, {
     value: titleOf(p),
-    placeholder: `${p.name} (비우면 폴더 이름)`,
+    placeholder: t('{name} (비우면 폴더 이름)', { name: p.name }),
     onCommit: (v) => {
       const titles = { ...settings.titles };
       if (v && v !== p.name) titles[p.path] = v;
@@ -593,7 +677,7 @@ let batchLaunching = false;
 
 function updateBatchCount() {
   const count = batchRows.filter(({ box }) => box.checked).length;
-  batchLaunch.textContent = `${count}개 켜기`;
+  batchLaunch.textContent = t('{count}개 켜기', { count });
   batchLaunch.disabled = !count;
 }
 
@@ -614,7 +698,7 @@ function addBatchSection(title, list, previous, checked = false) {
   if (previous) {
     const all = document.createElement('button');
     all.className = 'secondary-btn';
-    all.textContent = '모두 선택';
+    all.textContent = t('모두 선택');
     all.addEventListener('click', () => {
       for (const row of batchRows) {
         if (row.previous && !row.box.disabled) row.box.checked = true;
@@ -639,7 +723,7 @@ function addBatchSection(title, list, previous, checked = false) {
       name.append(folder);
     }
     const state = document.createElement('small');
-    state.textContent = '이미 켜져 있음';
+    state.textContent = t('이미 켜져 있음');
     row.append(box, name, state);
     batchList.append(row);
     batchRows.push({ p, box, state, previous });
@@ -671,11 +755,11 @@ async function openBatch(button) {
     const restore = !projects.some((p) => sessionsOf(p).length);
     if (!previous.length) {
       const note = document.createElement('p');
-      note.textContent = projects.length ? '지난번에 켜 둔 기록이 없습니다' : '표시할 프로젝트가 없습니다';
+      note.textContent = projects.length ? t('지난번에 켜 둔 기록이 없습니다') : t('표시할 프로젝트가 없습니다');
       batchList.append(note);
     }
-    addBatchSection('지난번에 켜 둔 것', previous, true, restore);
-    addBatchSection('다른 프로젝트', others, false);
+    addBatchSection(t('지난번에 켜 둔 것'), previous, true, restore);
+    addBatchSection(t('다른 프로젝트'), others, false);
     syncBatch();
     batchRemote.checked = settings.remoteOnLaunch;
     button.focus(); // 대화상자가 닫히면 이 버튼으로 돌아온다.
@@ -683,7 +767,7 @@ async function openBatch(button) {
     batchList.scrollTop = 0;
     batchList.querySelector('input:enabled')?.focus();
   } catch {
-    el.status.textContent = '프로젝트가 켜져 있는지 확인하지 못했습니다';
+    el.status.textContent = t('프로젝트가 켜져 있는지 확인하지 못했습니다');
   } finally {
     batchOpening = false;
   }
@@ -695,14 +779,16 @@ async function launchBatch() {
   const remote = batchRemote.checked;
   batchLaunching = true;
   batch.close();
-  el.status.textContent = `${paths.length}개를 켜는 중…`;
+  el.status.textContent = t('{count}개를 켜는 중…', { count: paths.length });
   try {
     await window.api.launch(paths, remote);
     settings = await window.api.getSettings();
     if (!isEditing()) render();
-    el.status.textContent = `${paths.length}개를 ${remote ? '원격으로 ' : ''}켰습니다`;
+    el.status.textContent = remote
+      ? t('{count}개를 원격으로 켰습니다', { count: paths.length })
+      : t('{count}개를 켰습니다', { count: paths.length });
   } catch {
-    el.status.textContent = '여러 프로젝트를 켜는 중 오류가 발생했습니다';
+    el.status.textContent = t('여러 프로젝트를 켜는 중 오류가 발생했습니다');
   } finally {
     batchLaunching = false;
   }
@@ -732,11 +818,26 @@ function openSetup({ hasClaude, hasTerminal, folders }) {
   const later = $('#setup-later');
   const start = $('#setup-start');
   const error = $('#setup-error');
+  let setupError = '';
+  function showError(kind) {
+    setupError = kind;
+    error.textContent = kind === 'folder' ? t('폴더를 열지 못했습니다. 다시 골라 주세요.')
+      : kind === 'save' ? t('설정을 저장하지 못했습니다. 다시 시도해 주세요.') : '';
+  }
   const rows = [];
   $('#setup-warning').hidden = hasClaude;
   $('#setup-terminal').hidden = !hasTerminal;
   $('#setup-powershell').hidden = hasTerminal;
-  if (folders.length) $('#setup-hint').textContent = '클로드 코드를 쓴 적이 있는 폴더를 찾았습니다.';
+  function translateSetup() {
+    showError(setupError);
+    if (folders.length) $('#setup-hint').textContent = t('클로드 코드를 쓴 적이 있는 폴더를 찾았습니다.');
+    for (const row of rows) {
+      row.translate();
+      row.updateUsage();
+    }
+  }
+  translateSetup();
+  document.addEventListener('languagechange', translateSetup);
 
   function updateButtons() {
     start.disabled = later.disabled || !rows.some((row) => row.check.checked);
@@ -744,6 +845,7 @@ function openSetup({ hasClaude, hasTerminal, folders }) {
 
   function appendFolder({ path, kind, count }) {
     const item = $('#setup-row').content.firstElementChild.cloneNode(true);
+    const translate = bindStaticText(item);
     const check = item.querySelector('input');
     const name = item.querySelector('label span');
     const usage = item.querySelector('.muted');
@@ -753,11 +855,11 @@ function openSetup({ hasClaude, hasTerminal, folders }) {
     select.setAttribute('aria-describedby', name.id);
     select.value = kind;
     function updateUsage() {
-      usage.textContent = select.value === 'folder' && count != null ? `프로젝트 ${count}개에서 씀` : '';
+      usage.textContent = select.value === 'folder' && count != null ? t('프로젝트 {count}개에서 씀', { count }) : '';
     }
     updateUsage();
     select.addEventListener('change', updateUsage);
-    rows.push({ path, check, select });
+    rows.push({ path, check, select, translate, updateUsage });
     list.append(item);
     return check;
   }
@@ -766,7 +868,7 @@ function openSetup({ hasClaude, hasTerminal, folders }) {
   list.addEventListener('change', updateButtons);
   updateButtons();
   add.addEventListener('click', async () => {
-    error.textContent = '';
+    showError('');
     add.disabled = later.disabled = start.disabled = true;
     try {
       const path = await window.api.pickFolder();
@@ -776,7 +878,7 @@ function openSetup({ hasClaude, hasTerminal, folders }) {
       check.checked = true;
       check.focus();
     } catch {
-      error.textContent = '폴더를 열지 못했습니다. 다시 골라 주세요.';
+      showError('folder');
     } finally {
       add.disabled = later.disabled = false;
       updateButtons();
@@ -791,7 +893,7 @@ function openSetup({ hasClaude, hasTerminal, folders }) {
         if (check.checked) choice[select.value === 'project' ? 'projects' : 'roots'].push(path);
       }
     }
-    error.textContent = '';
+    showError('');
     const body = setup.querySelector('.settings-body');
     body.inert = later.disabled = start.disabled = true;
     let saved;
@@ -800,13 +902,14 @@ function openSetup({ hasClaude, hasTerminal, folders }) {
     } catch {
       body.inert = later.disabled = false;
       updateButtons();
-      error.textContent = '설정을 저장하지 못했습니다. 다시 시도해 주세요.';
+      showError('save');
       (skip ? later : start).focus();
       return;
     }
+    document.removeEventListener('languagechange', translateSetup);
     setup.close();
     await refresh();
-    if (saved.lookError) el.status.textContent = saved.lookError;
+    if (saved.lookError) el.status.textContent = lookErrorText(saved.lookError);
   }
   later.addEventListener('click', () => finish(true));
   start.addEventListener('click', () => finish(false));
@@ -824,14 +927,14 @@ function renderRoots() {
     if (key === 'projects') {
       const note = document.createElement('small');
       note.className = 'muted';
-      note.textContent = '프로젝트 하나';
+      note.textContent = t('프로젝트 하나');
       li.append(note);
     }
     const rm = document.createElement('button');
     rm.className = 'remove';
     rm.textContent = '×';
-    rm.title = '빼기';
-    rm.setAttribute('aria-label', '빼기');
+    rm.title = t('빼기');
+    rm.setAttribute('aria-label', t('빼기'));
     rm.setAttribute('aria-describedby', path.id);
     rm.addEventListener('click', async () => {
       settings = await window.api.setSettings({ [key]: settings[key].filter((r) => r !== root) });
@@ -852,6 +955,13 @@ const defaultLook = {
 };
 const ranges = document.querySelectorAll('#look-details input[type="range"]');
 const lookError = $('#look-error');
+let lastLookError;
+function lookErrorText(problem) {
+  if (!problem) return '';
+  if (problem.type === 'missing') return t('윈도우 터미널 설정 파일을 찾지 못했습니다');
+  if (problem.type === 'apply') return t('터미널 모양을 적용하지 못했습니다: {error}', { error: problem.message });
+  return t('터미널 모양을 저장하지 못했습니다. 다시 시도해 주세요.');
+}
 let draftLook;
 let pendingLook = Promise.resolve();
 
@@ -861,11 +971,12 @@ function selectedLook(id) {
 
 function lookCard(look) {
   const card = $('#look-card').content.firstElementChild.cloneNode(true);
+  bindStaticText(card);
   card.querySelector('input').value = look?.id ?? '';
-  card.querySelector('.look-caption span').textContent = look?.name ?? '꾸미지 않음';
+  card.querySelector('.look-caption span').textContent = look ? t(look.name) : t('꾸미지 않음');
   const preview = card.querySelector('.look-preview');
   if (!look) {
-    preview.textContent = '터미널 기본 설정';
+    preview.textContent = t('터미널 기본 설정');
     preview.classList.add('plain');
     return card;
   }
@@ -911,18 +1022,18 @@ function renderFonts() {
   const group = (label, hangul) => {
     const node = document.createElement('optgroup');
     node.label = label;
-    node.append(...fonts.filter((f) => f.hangul === hangul && f.face !== DEFAULT_FONT).map((f) => fontOption(f.face, `${f.label} · ${f.feel}`, f.face)));
+    node.append(...fonts.filter((f) => f.hangul === hangul && f.face !== DEFAULT_FONT).map((f) => fontOption(f.face, `${t(f.label)} · ${t(f.feel)}`, f.face)));
     return node;
   };
   const saved = draftLook.font;
   const select = $('#look-font');
-  select.replaceChildren(fontOption('', '나눔고딕코딩 · 얇고 단정함 (기본값)', DEFAULT_FONT));
-  select.append(...[group('한글과 영어', true), group('영어만 (한글은 다른 글꼴로 나옴)', false)].filter((g) => g.children.length));
+  select.replaceChildren(fontOption('', t('나눔고딕코딩 · 얇고 단정함 (기본값)'), DEFAULT_FONT));
+  select.append(...[group(t('한글과 영어'), true), group(t('영어만 (한글은 다른 글꼴로 나옴)'), false)].filter((g) => g.children.length));
   // 예전에 직접 적어 둔 이름이 목록에 없어도 잃지 않는다
   if (saved && ![...select.options].some((o) => o.value === saved)) select.add(fontOption(saved, saved, saved));
   select.value = saved;
   const font = fonts.find((f) => f.face === (saved || DEFAULT_FONT));
-  $('#font-intro').textContent = [font?.intro, font?.installed === false && '고르면 내 계정에 설치됩니다.'].filter(Boolean).join(' ');
+  $('#font-intro').textContent = [font && t(font.intro) + t(font.pixel || ''), font?.installed === false && t('고르면 내 계정에 설치됩니다.')].filter(Boolean).join(' ');
 }
 
 function showRange(input, value) {
@@ -934,8 +1045,8 @@ function showRange(input, value) {
 function updateLookControls() {
   const look = selectedLook(draftLook.id);
   const inactive = el.terminal.value !== 'wt';
-  $('#look-help').textContent = !look ? '분위기 목록을 불러오지 못했습니다.'
-    : inactive ? 'Windows Terminal을 선택하면 모양을 바꿀 수 있습니다.' : '';
+  $('#look-help').textContent = !look ? t('분위기 목록을 불러오지 못했습니다.')
+    : inactive ? t('Windows Terminal을 선택하면 모양을 바꿀 수 있습니다.') : '';
   $('#look-options').disabled = $('#reset-look').disabled = inactive || !look;
   $('#look-details').disabled = inactive || !look || draftLook.id === '';
   if (!look) return;
@@ -958,7 +1069,7 @@ function updateLookControls() {
     showRange(input, value);
   }
   $('#look-image').checked = draftLook.image;
-  $('#look-file').textContent = draftLook.imageFile.split(/[\\/]/).pop() || '분위기 그림';
+  $('#look-file').textContent = draftLook.imageFile.split(/[\\/]/).pop() || t('분위기 그림');
   $('#look-file').title = draftLook.imageFile;
   $('#reset-image').disabled = !draftLook.imageFile;
 }
@@ -973,10 +1084,11 @@ function saveAppearance(patch) {
   pendingLook = pendingLook.then(async () => {
     try {
       settings = await window.api.setSettings(patch);
-      lookError.textContent = settings.lookError || '';
+      lastLookError = settings.lookError;
     } catch {
-      lookError.textContent = '터미널 모양을 저장하지 못했습니다. 다시 시도해 주세요.';
+      lastLookError = { type: 'save' };
     }
+    lookError.textContent = lookErrorText(lastLookError);
   });
 }
 
@@ -1011,10 +1123,11 @@ function openSettings() {
   el.closeOnLaunch.checked = settings.closeOnLaunch;
   renderRoots();
   draftLook = { ...defaultLook, ...settings.look };
+  lastLookError = null;
   lookError.textContent = '';
   updateLookControls();
   el.backdrop.showModal();
-  $('.settings-body').scrollTop = 0;
+  el.backdrop.querySelector('.settings-body').scrollTop = 0;
   window.api.listFonts().then((list) => {
     fonts = list;
     fonts.forEach(loadPreviewFont);
@@ -1042,7 +1155,7 @@ el.sort.addEventListener('change', async () => {
 $('#refresh').addEventListener('click', refresh);
 $('#new-group').addEventListener('click', () => {
   if (!visible.some((p) => p.path === selectedPath)) {
-    el.status.textContent = '먼저 새 그룹에 넣을 프로젝트 카드를 클릭해 선택하세요';
+    el.status.textContent = t('먼저 새 그룹에 넣을 프로젝트 카드를 클릭해 선택하세요');
     return;
   }
   askNewGroup(selectedPath);
@@ -1051,6 +1164,26 @@ $('#collapse-all').addEventListener('click', () => {
   const anyOpen = projects.some((p) => !settings.collapsed.includes(groupOf(p)));
   setAllCollapsed(anyOpen);
 });
+for (const select of document.querySelectorAll('.language-picker select')) {
+  select.addEventListener('change', () => window.api.setSettings({ language: select.value }));
+}
+
+document.addEventListener('languagechange', () => {
+  renderVersion();
+  renderUpdate();
+  if (!settings) return;
+  const body = el.backdrop.querySelector('.settings-body');
+  const scroll = body.scrollTop;
+  $('#look-cards').replaceChildren(...looks.map(lookCard), lookCard(null));
+  if (el.backdrop.open) {
+    lookError.textContent = lookErrorText(lastLookError);
+    renderRoots();
+    updateLookControls();
+    body.scrollTop = scroll;
+  }
+  render();
+});
+
 $('#theme').addEventListener('change', async (event) => {
   settings = await window.api.setSettings({ theme: event.target.value });
 });
@@ -1148,7 +1281,7 @@ async function initialize() {
       return;
     }
     await refresh();
-    if (!info) el.status.textContent = '처음 준비 정보를 불러오지 못했습니다.';
+    if (!info) el.status.textContent = t('처음 준비 정보를 불러오지 못했습니다.');
   } finally {
     document.body.inert = false;
   }

@@ -1,6 +1,6 @@
 {
   "name": "claude-project-launcher",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "설정한 폴더 안의 프로젝트를 골라 Claude Code 작업 공간으로 여는 런처",
   "main": "main.js",
   "scripts": {
@@ -22,6 +22,8 @@
     },
     "files": [
       "main.js",
+      "i18n.js",
+      "locales/*.json",
       "last-open.js",
       "looks.js",
       "first-run.js",

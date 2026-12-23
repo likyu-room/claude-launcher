@@ -1,7 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  language: ipcRenderer.sendSync('language:get'),
+  onLanguage: (callback) => ipcRenderer.on('language:changed', (_e, info) => callback(info)),
   updateVersion: () => ipcRenderer.invoke('update:version'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  about: () => ipcRenderer.invoke('app:about'),
+  openLink: (name) => ipcRenderer.invoke('link:open', name),
   applyUpdate: () => ipcRenderer.invoke('update:apply'),
   onUpdate: (callback) => ipcRenderer.on('update:ready', (_e, version) => callback(version)),
   setupInfo: () => ipcRenderer.invoke('setup:info'),
