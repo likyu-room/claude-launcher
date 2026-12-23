@@ -1,63 +1,60 @@
 <div align="center">
 
+[한국어](README.md) | **English**
+
 <img src="docs/icon.png" width="96" alt="">
 
 # Claude Launcher
 
-**Many projects, one double-click to start Claude Code.**<br>A Windows launcher that lets you pick a card instead of hunting for folders and typing commands.
+### Start Claude Code with a double-click
 
-[![Version](https://img.shields.io/github/v/release/likyu-room/claude-launcher?label=version&color=d97757)](https://github.com/likyu-room/claude-launcher/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/likyu-room/claude-launcher/total?label=downloads&color=3b82f6)](https://github.com/likyu-room/claude-launcher/releases)
+No hunting for folders, no typing commands. Just pick a card.<br>Free for Windows, in 10 languages.
+
+[![version](https://img.shields.io/github/v/release/likyu-room/claude-launcher?label=version&color=d97757)](https://github.com/likyu-room/claude-launcher/releases/latest)
 [![Star](https://img.shields.io/github/stars/likyu-room/claude-launcher?label=Star&color=eab308)](https://github.com/likyu-room/claude-launcher)
-[![License](https://img.shields.io/github/license/likyu-room/claude-launcher?color=64748b)](LICENSE)
 
-**[⬇ Download the installer](https://github.com/likyu-room/claude-launcher/releases/latest)** · [한국어](README.md)
+## [⬇ Download](https://github.com/likyu-room/claude-launcher/releases/latest)
 
-<img src="docs/main.en.png" alt="Launcher showing projects as cards in groups, with running and waiting sessions marked, next to the side list">
+<img src="docs/main.en.png" alt="Launcher showing projects as cards, with running and waiting sessions marked, next to the side list">
 
 </div>
 
 ## Why you might like it
 
-- **See everything at a glance.** Each card shows whether a session is running, working, or **waiting for your answer**.
-- **One terminal window.** Projects open as named, colored tabs in a single Windows Terminal window. Click a card to jump to its tab.
-- **Pick up where you left off.** After a reboot, the projects you had open last time are already checked and ready to launch together.
-- **A side list that follows you.** It docks next to your terminal and moves with it. Fold it into a thin strip when space is tight.
-- **Continue from anywhere.** Turn on one setting and every session starts with Claude Code Remote Control.
-- **Easy on the eyes.** Light and dark themes, three terminal looks, and six bundled monospace fonts.
+- **See everything at a glance.** Each card shows what is running and what is waiting for your answer.
+- **No scattered windows.** Your projects open as colored tabs in one terminal window.
+- **Pick up where you left off.** After a restart, the projects you had open are already selected.
+- **Make it yours.** Choose light or dark, and pick a terminal background and font.
 
 <img src="docs/terminal.en.png" alt="Terminal with a colored tab per project and the thin side strip docked next to it">
 
-<sub>Projects and conversations in the screenshots are made-up examples.</sub>
+<sub>Projects and conversations in the screenshots are examples.</sub>
 
 ## Get started
 
-1. Install [Claude Code](https://code.claude.com/docs) first. Windows Terminal is recommended.
-2. Download and run **[`ClaudeLauncher-Setup-<version>.exe`](https://github.com/likyu-room/claude-launcher/releases/latest)**. No admin rights needed.
-3. Choose your project folders on the first screen, then double-click a card.
+1. Install [Claude Code](https://code.claude.com/docs) first.
+2. Download and run [`ClaudeLauncher-Setup-<version>.exe`](https://github.com/likyu-room/claude-launcher/releases/latest).
+3. Choose your project folders, then double-click a card.
 
-> The installer is not code-signed, so Windows may show "Windows protected your PC". Choose `More info → Run anyway`.
+The launcher downloads new versions by itself. One click applies them.
 
-**If it helps you, please give it a ⭐ Star.** Found a problem? [Open an issue](https://github.com/likyu-room/claude-launcher/issues).
+## Common questions
 
-## Languages
+**Windows says "Windows protected your PC".**<br>
+This is a personal project and the installer is not signed. Choose `More info` → `Run anyway`.
 
-English, 한국어, 日本語, 简体中文, 繁體中文, Español, Français, Deutsch, Português (Brasil), Русский.
+**The terminal opens, but Claude Code doesn't start.**<br>
+Check that Claude Code is installed. If it still fails, see [Troubleshooting](docs/usage.en.md#troubleshooting).
 
-The launcher follows your Windows language. Change it any time under `Settings → Language`. Translations other than Korean are AI-made and have not been checked by native speakers, so corrections are welcome: edit a file in [`locales`](locales) or [open an issue](https://github.com/likyu-room/claude-launcher/issues).
+**Does it send my projects anywhere?**<br>
+No. The launcher only goes online to check GitHub for a new version. It never sends your projects or settings.
 
-## Privacy
+## Learn more
 
-The launcher runs on your PC. It only goes online to check GitHub for a new version, and never sends your projects or settings.
-
-## Build it yourself
-
-```powershell
-npm install
-npm start         # run
-npm run dist      # build the installer into dist\
-```
+- **[User guide](docs/usage.en.md)**: shortcuts, side list, terminal look, languages
+- **[Report an issue](https://github.com/likyu-room/claude-launcher/issues)**: problems and translation fixes are welcome
+- **If it helps you**, please give it a ⭐ Star at the top right of this page
 
 ---
 
-A personal project, not an official Anthropic product. Code is under the [MIT License](LICENSE); bundled fonts keep their own licenses in `fonts/licenses`. The three background images in `looks` were made with an AI image generator for this launcher.
+<sub>A personal project, not an official Anthropic product. Code is under the [MIT License](LICENSE); bundled fonts keep their own [licenses](fonts/licenses). The three terminal background images were made with an AI image generator for this launcher.</sub>
