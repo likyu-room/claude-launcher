@@ -8,7 +8,7 @@
 
 ### Start Claude Code with a double-click
 
-No hunting for folders, no typing commands. Just pick a card.<br>Free for Windows, in 10 languages.
+Claude Code is an AI tool that writes code when you ask in plain words.<br>Instead of finding folders and typing commands, just pick a card.<br><br>Free for Windows · 10 languages
 
 [![version](https://img.shields.io/github/v/release/likyu-room/claude-launcher?label=version&color=d97757)](https://github.com/likyu-room/claude-launcher/releases/latest)
 [![Star](https://img.shields.io/github/stars/likyu-room/claude-launcher?label=Star&color=eab308)](https://github.com/likyu-room/claude-launcher)
@@ -21,10 +21,10 @@ No hunting for folders, no typing commands. Just pick a card.<br>Free for Window
 
 ## Why you might like it
 
-- **See everything at a glance.** Each card shows what is running and what is waiting for your answer.
-- **No scattered windows.** Your projects open as colored tabs in one terminal window.
-- **Pick up where you left off.** After a restart, the projects you had open are already selected.
-- **Make it yours.** Choose light or dark, and pick a terminal background and font.
+- **See everything at a glance.** Each card shows whether a project is running or waiting for your answer.
+- **No scattered windows.** All your projects open as colored tabs in one window.
+- **Pick up where you left off.** After restarting your PC, click `Launch several` and your last projects are already checked.
+- **Make it yours.** Choose light or dark, and pick a background image and font.
 
 <img src="docs/terminal.en.png" alt="Terminal with a colored tab per project and the thin side strip docked next to it">
 
@@ -36,18 +36,18 @@ No hunting for folders, no typing commands. Just pick a card.<br>Free for Window
 2. Download and run [`ClaudeLauncher-Setup-<version>.exe`](https://github.com/likyu-room/claude-launcher/releases/latest).
 3. Choose your project folders, then double-click a card.
 
-The launcher downloads new versions by itself. One click applies them.
+New versions download automatically. Click the button to update.
 
 ## Common questions
 
 **Windows says "Windows protected your PC".**<br>
-This is a personal project and the installer is not signed. Choose `More info` → `Run anyway`.
+This appears because the installer is not code-signed. If you downloaded it from this page, choose `More info` → `Run anyway`.
 
 **The terminal opens, but Claude Code doesn't start.**<br>
 Check that Claude Code is installed. If it still fails, see [Troubleshooting](docs/usage.en.md#troubleshooting).
 
 **Does it send my projects anywhere?**<br>
-No. The launcher only goes online to check GitHub for a new version. It never sends your projects or settings.
+No. The launcher only goes online to check for and download new versions. It never sends your projects or settings.
 
 ## Learn more
 

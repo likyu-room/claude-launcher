@@ -19,7 +19,7 @@ If you have used Claude Code before, the launcher lists those folders first. Che
 
 **Customize the terminal**
 
-If checked, the launcher adds colors, a background image and a font to Windows Terminal. If not, your terminal settings are left alone.
+The terminal is the window where Claude Code runs. If checked, the launcher adds colors, a background image and a font to Windows Terminal. If not, your terminal settings are left alone.
 
 ## Shortcuts
 
@@ -51,8 +51,8 @@ A vertical list that docks next to your terminal or the launcher and moves with 
 
 | Strip color | Meaning |
 |---|---|
-| Light green | On |
-| Dark green | Working |
+| Faint green | On |
+| Solid green | Working |
 | Yellow with `!` | Waiting for your answer |
 
 ## Terminal look
@@ -67,7 +67,7 @@ Six fonts are included and install when you pick them. Most are designed for Kor
 
 ## Continue from anywhere
 
-Turn on the remote option in Settings to start Claude Code Remote Control with every project you launch. Projects that are already running are not affected.
+Turn on the remote option in Settings to start Claude Code Remote Control with every project you launch, so you can continue from your phone or another computer. Projects that are already running are not affected.
 
 ## Language and theme
 
@@ -80,7 +80,7 @@ Available in English, 한국어, 日本語, 简体中文, 繁體中文, Español
 
 The launcher checks for a new version at startup and every hour, and downloads it in the background. When it is ready, an **Apply** button appears at the top. Otherwise it is applied when you quit. Running sessions and settings are not affected.
 
-To check yourself, click the version button at the top right of Settings.
+To check yourself, click the version number at the top right of Settings.
 
 ## Troubleshooting
 
@@ -92,7 +92,7 @@ To check yourself, click the version button at the top right of Settings.
 | `claude` is not found | Install [Claude Code](https://code.claude.com/docs) |
 | "Running scripts is disabled on this system" | Reinstall Claude Code with the official installer, or switch the terminal to `Command Prompt` in Settings |
 | You want your old terminal look back | Choose `No theme` under `Terminal look`, **before** uninstalling the launcher |
-| The launcher window doesn't appear | Open `%APPDATA%\claude-project-launcher\launcher-error.log` and [report it](https://github.com/likyu-room/claude-launcher/issues). Remove personal details such as folder names first |
+| The launcher window doesn't appear | [Report it](https://github.com/likyu-room/claude-launcher/issues) and include `launcher-error.log` from the `%APPDATA%\claude-project-launcher` folder. Remove personal details such as names and folder paths first |
 
 Settings are stored in `%APPDATA%\claude-project-launcher` and stay after uninstalling. To start over, quit the launcher and delete that folder.
 
