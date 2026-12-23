@@ -1,16 +1,64 @@
-# Claude 프로젝트 런처
+<div align="center">
 
-설정한 폴더 안의 프로젝트를 골라 Claude Code 작업 공간으로 여는 Windows 런처입니다.
+<img src="docs/icon.png" width="96" alt="">
 
-## 설치하기
+# 클로드 런처
 
-[릴리스 페이지](https://github.com/likyu-room/claude-launcher/releases/latest)에서 `ClaudeLauncher-Setup-버전.exe`를 받아 실행하면 내 계정에 설치되고 바로 켜집니다. 관리자 권한은 필요 없습니다.
+**프로젝트가 여러 개여도, 더블클릭 한 번으로 Claude Code를 켜세요.**<br>폴더를 찾아가 명령어를 치는 대신 카드를 고르면 되는 Windows 런처입니다.
 
-### 업데이트
+[![버전](https://img.shields.io/github/v/release/likyu-room/claude-launcher?label=%EB%B2%84%EC%A0%84&color=d97757)](https://github.com/likyu-room/claude-launcher/releases/latest)
+[![내려받은 수](https://img.shields.io/github/downloads/likyu-room/claude-launcher/total?label=%EB%82%B4%EB%A0%A4%EB%B0%9B%EC%9D%80%20%EC%88%98&color=3b82f6)](https://github.com/likyu-room/claude-launcher/releases)
+[![Star](https://img.shields.io/github/stars/likyu-room/claude-launcher?label=Star&color=eab308)](https://github.com/likyu-room/claude-launcher)
+[![License](https://img.shields.io/github/license/likyu-room/claude-launcher?color=64748b)](LICENSE)
+
+**[⬇ 설치 파일 받기](https://github.com/likyu-room/claude-launcher/releases/latest)** · [사용법](#사용법) · [English](README.en.md)
+
+<img src="docs/main.png" alt="프로젝트가 그룹별 카드로 보이고, 켜진 것과 답을 기다리는 것이 표시된 런처와 옆 목록">
+
+</div>
+
+## 이런 점이 편합니다
+
+- **한눈에 보입니다.** 어떤 프로젝트가 켜져 있는지, 작업 중인지, **내 답을 기다리는지** 카드에 바로 표시됩니다.
+- **창 하나에 모입니다.** 켠 프로젝트는 터미널 창 하나에 이름과 색이 붙은 탭으로 모입니다. 카드나 옆 목록을 누르면 그 탭으로 갑니다.
+- **어제 하던 것을 한 번에 켭니다.** PC를 껐다 켠 뒤 `여러 개 켜기`를 누르면 지난번에 켜 둔 프로젝트가 미리 체크되어 있습니다.
+- **옆에 붙는 작은 목록.** 터미널 옆에 붙어 같이 움직입니다. 자리가 좁으면 얇은 띠로 접습니다.
+- **밖에서도 이어서 합니다.** 설정에서 원격을 켜 두면 켤 때부터 Claude Code 원격 연결이 함께 켜집니다.
+- **보기 좋습니다.** 밝은·어두운 화면, 터미널 분위기 3가지, 한글이 잘 보이는 글꼴 6가지가 들어 있습니다.
+
+<img src="docs/terminal.png" alt="프로젝트마다 색이 다른 탭이 모인 터미널과 옆에 붙은 얇은 목록">
+
+<details>
+<summary><b>밝은 화면 보기</b></summary>
+<br>
+<img src="docs/light.png" alt="밝은 테마의 런처">
+</details>
+
+<sub>사진 속 프로젝트와 대화는 보여 드리려고 만든 예시입니다.</sub>
+
+## 1분 만에 시작하기
+
+1. [Claude Code](https://code.claude.com/docs)가 설치되어 있어야 합니다.
+2. **[설치 파일](https://github.com/likyu-room/claude-launcher/releases/latest)** `ClaudeLauncher-Setup-버전.exe`를 받아 실행합니다. 관리자 권한은 필요 없습니다.
+3. 처음 나오는 화면에서 프로젝트 폴더를 고르고, 카드를 더블클릭합니다.
+
+> 서명이 없는 개인 프로그램이라 "Windows의 PC 보호" 창이 나올 수 있습니다. `추가 정보 → 실행`을 누르세요.
+
+**마음에 드셨다면 이 화면 오른쪽 위의 ⭐ Star를 눌러 주세요.** 만드는 데 큰 힘이 됩니다. 불편한 점은 [문제 알리기](https://github.com/likyu-room/claude-launcher/issues)에 적어 주세요.
+
+## 내 정보는 어떻게 되나요
+
+런처는 이 PC 안에서만 움직입니다. 인터넷에는 새 버전이 있는지 깃허브에 확인할 때만 접속하고, 프로젝트나 설정 내용은 보내지 않습니다. 코드는 모두 여기 공개되어 있습니다.
+
+---
+
+# 자세한 설명
+
+## 업데이트
 
 런처가 켜질 때와 한 시간마다 새 버전이 있는지 보고 미리 받아 둡니다. 다 받으면 위쪽에 **새 버전 적용** 단추가 나옵니다. 누르면 런처만 잠깐 닫혔다가 새 버전으로 다시 켜지고, 누르지 않아도 런처를 종료할 때 적용됩니다. 켜 둔 클로드와 설정은 그대로입니다. 확인할 때 깃허브에 접속하며, 프로젝트나 설정 내용은 보내지 않습니다.
 
-### 필요한 것
+## 필요한 것
 
 | 항목 | 필요 여부 | 비고 |
 |---|---|---|
@@ -21,7 +69,7 @@
 
 이 PC에서 `claude` 설치 여부는 터미널에 `claude --version`을 쳐서 확인할 수 있습니다.
 
-### 첫 실행
+## 첫 실행
 
 처음 켜면 **준비 화면**이 한 번 나옵니다. 그 뒤로는 여기서 고른 대로 켜지고, 바꾸고 싶으면 설정에서 바꿉니다.
 
@@ -41,7 +89,7 @@ D:\projects\            ← 이 폴더를 선택
 
 `⚙ 설정 → 런처 화면`에서 시스템 설정에 맞춤, 밝게, 어둡게(기본값)를 고르면 런처와 옆 목록이 바로 바뀝니다. 터미널 색은 그대로입니다.
 
-### 설정이 저장되는 곳
+## 설정이 저장되는 곳
 
 `%APPDATA%\claude-project-launcher\`에 저장됩니다. 런처를 지워도 설정은 남습니다. 처음 상태로 돌리려면 런처를 종료하고 이 폴더를 지우면 됩니다.
 
