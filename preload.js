@@ -1,0 +1,32 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  updateVersion: () => ipcRenderer.invoke('update:version'),
+  applyUpdate: () => ipcRenderer.invoke('update:apply'),
+  onUpdate: (callback) => ipcRenderer.on('update:ready', (_e, version) => callback(version)),
+  setupInfo: () => ipcRenderer.invoke('setup:info'),
+  finishSetup: (choice) => ipcRenderer.invoke('setup:finish', choice),
+  folderKind: (dirPath) => ipcRenderer.invoke('folder:kind', dirPath),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  listProjects: () => ipcRenderer.invoke('projects:list'),
+  runningSessions: () => ipcRenderer.invoke('sessions:running'),
+  focusSession: (pid, dirPath) => ipcRenderer.invoke('session:focus', pid, dirPath),
+  liveItems: () => ipcRenderer.invoke('live:items'),
+  launchFromList: (dirPath) => ipcRenderer.invoke('live:launch', dirPath),
+  setFavorite: (dirPath, on) => ipcRenderer.invoke('live:favorite', dirPath, on),
+  onFavorites: (callback) => ipcRenderer.on('favorites:changed', (_e, favorites) => callback(favorites)),
+  setQuickOpen: (open) => ipcRenderer.invoke('live:quickOpen', open),
+  setSlim: (slim) => ipcRenderer.invoke('live:slim', slim),
+  showLauncher: () => ipcRenderer.invoke('launcher:show'),
+  toggleLive: () => ipcRenderer.invoke('live:toggle'),
+  lastOpen: () => ipcRenderer.invoke('sessions:lastOpen'),
+  launch: (dirPaths, remote = false) => ipcRenderer.invoke('project:launch', dirPaths, remote),
+  reveal: (dirPath) => ipcRenderer.invoke('project:reveal', dirPath),
+  hasCode: () => ipcRenderer.invoke('code:installed'),
+  openInCode: (dirPath) => ipcRenderer.invoke('project:code', dirPath),
+  pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
+  pickImage: () => ipcRenderer.invoke('dialog:pickImage'),
+  listLooks: () => ipcRenderer.invoke('looks:list'),
+  listFonts: () => ipcRenderer.invoke('fonts:list')
+});

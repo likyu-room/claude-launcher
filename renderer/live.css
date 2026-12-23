@@ -1,0 +1,278 @@
+.live-window {
+  --bar-height: 30px;
+  --close-width: 32px;
+  --inset: var(--space-md);
+  --small: var(--font-small);
+  --round: 5px;
+  --live-row: 24px;
+  --slim-row: 34px;
+}
+.live-window button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.live-window button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.live-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: var(--bar-height);
+  padding-left: var(--inset);
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}
+.live-bar h1 { margin: 0; font-size: inherit; }
+#toggle-slim {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+}
+#toggle-slim::before {
+  content: "";
+  width: var(--space-md);
+  height: var(--space-md);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(135deg);
+}
+#toggle-slim, #close-live {
+  width: var(--close-width);
+  height: 100%;
+  font-size: 18px;
+  color: var(--text-dim);
+}
+#toggle-slim:hover, #close-live:hover { color: var(--text); background: var(--accent-soft); }
+#sessions {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-dim) transparent;
+  padding: 0 var(--space-xs);
+}
+#sessions h2 {
+  margin: 0;
+  font-size: var(--font-label);
+  line-height: var(--live-row);
+}
+#sessions h2:first-child { padding-left: var(--space-xs); }
+#count { color: var(--accent); }
+#toggle-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 var(--space-xs);
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-xs);
+}
+#toggle-quick::after {
+  content: "";
+  width: var(--space-sm);
+  height: var(--space-sm);
+  border: solid var(--text-dim);
+  border-width: 0 2px 2px 0;
+  margin-right: var(--space-xs);
+  transform: rotate(-45deg);
+}
+#toggle-quick[aria-expanded="true"]::after { transform: rotate(45deg); }
+.live-group, .session-lines > *, .quick-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-group {
+  background: var(--bg-elev);
+  padding-left: 10px;
+  margin: 0;
+  font-size: var(--small);
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--text-dim);
+}
+.live-window .session, .quick-row, .live-window .choose {
+  display: flex;
+  min-height: var(--live-row);
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: left;
+  border-radius: var(--round);
+}
+.live-window .session {
+  width: 100%;
+  padding: var(--space-xxs) 5px;
+  justify-content: space-between;
+}
+.live-group, .session, .quick-row { position: relative; }
+.session:where(:not(.grouped)):has(.tab-color) { padding-left: 9px; }
+.tab-color {
+  position: absolute;
+  inset: 1px auto 1px 0;
+  height: calc(100% - 2px);
+  width: 6px;
+  border-radius: 2px;
+}
+.live-group .tab-color { width: 7px; }
+.session:hover, .quick-row:hover, #toggle-quick:hover, #show-launcher:hover {
+  background: var(--bg-hover);
+}
+.session:active, .quick-row:has([aria-pressed="true"]) { background: var(--accent-soft); }
+.session-lines, .choose { min-width: 0; }
+.project-title, .quick-title { line-height: 16px; font-weight: 600; }
+.conversation, .session-state, .quick-row .launch {
+  font-size: var(--small);
+  line-height: 14px;
+  color: var(--text-dim);
+}
+.session-state, .quick-row .launch {
+  flex: none;
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--round);
+  font-weight: 700;
+}
+.idle .session-state { background: var(--working-bg); color: var(--working); }
+.busy .session-state { background: var(--working); color: var(--bg-elev); }
+.waiting .session-state { background: var(--waiting-bg); color: var(--waiting); }
+.quick-row { gap: 0; padding-left: 7px; }
+.live-window .choose { flex: 1; gap: var(--space-xxs); padding-right: var(--space-xs); }
+/* 별표가 없는 줄은 마우스를 올리거나 키보드로 들어왔을 때만 ☆를 보인다. 자리는 늘 비워 둔다 */
+.live-window .quick-star {
+  flex: none;
+  width: 20px;
+  align-self: stretch;
+  color: var(--text-dim);
+  opacity: 0;
+}
+.live-window .quick-star.on { color: var(--favorite); }
+.quick-star.on, .quick-row:is(:hover, :focus-within) .quick-star { opacity: 1; }
+.live-window .quick-star:hover { color: var(--favorite); background: var(--accent-soft); border-radius: var(--round); }
+.quick-row .launch {
+  min-height: 22px;
+  padding-inline: var(--space-sm);
+  background: var(--bg-elev);
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+.launch:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+.quick-row .launch:disabled { color: var(--text-dim); cursor: default; }
+.live-empty {
+  margin: var(--space-xs) 0;
+  font-size: var(--font-label);
+  color: var(--text-dim);
+  text-align: center;
+}
+#show-launcher {
+  flex: none;
+  height: 28px;
+  border-top: 1px solid var(--border);
+  font-size: var(--font-label);
+  color: var(--text-dim);
+}
+#notice:not(:empty) {
+  position: fixed;
+  inset: 0 var(--close-width) auto 0;
+  display: grid;
+  place-items: center;
+  height: var(--bar-height);
+  background: var(--bg-hover);
+  text-align: center;
+  font-size: var(--small);
+  pointer-events: none;
+}
+
+.short-title, .grouped .tab-color,
+.slim .live-bar h1, .slim #close-live, .slim #sessions h2:first-child, .slim .full-title, .slim .quick-title, .slim .quick-star,
+.slim .quick-row:not(:has(.quick-star.on)), .slim #sessions:not(:has(.quick-star.on)) h2,
+.slim .live-group, .slim .session-lines, .slim .state-label,
+.slim .full-empty, .slim #quick .live-empty, .slim .quick-row .launch, .slim #show-launcher { display: none; }
+
+/* 처음 열거나 펼칠 때 창 너비가 따라오기 전까지 긴 줄을 감춘다. */
+@media (max-width: 100px) {
+  .live-window:not(.slim) { visibility: hidden; }
+}
+.slim .live-bar { padding: 0; }
+.slim #toggle-slim { width: 100%; }
+.slim #toggle-slim::before { transform: rotate(-45deg); }
+.slim #sessions {
+  overflow-x: hidden;
+  padding: var(--space-xxs);
+}
+.slim #running {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+}
+.live-window.slim .session {
+  height: var(--slim-row);
+  padding: 0 0 0 var(--space-sm);
+}
+.slim .tab-color, .slim .short-title { display: block; }
+.slim .session-state {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font-size: var(--font-label);
+}
+.slim .waiting .session-state {
+  padding-top: var(--space-xs);
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.slim .waiting .session-state::after {
+  content: "!";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--space-lg);
+  line-height: var(--space-lg);
+  text-align: center;
+  border-radius: var(--round);
+  background: var(--waiting);
+  color: var(--waiting-bg);
+}
+.slim .session:hover, .slim .session:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.slim #notice:not(:empty) {
+  inset: var(--bar-height) 0 auto;
+  height: auto;
+  padding: var(--space-xs) var(--space-xxs);
+  line-height: 15px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--error);
+}
+
+/* 얇게 접었을 때 별표한 것. 한 번 누르면 칸이 '켜기'로 바뀌고, 한 번 더 누르면 켜진다 */
+.slim #toggle-quick { padding: 0 var(--space-xxs); color: var(--favorite); }
+.slim #toggle-quick::after { margin-right: var(--space-xxs); }
+.slim #quick:not([hidden]) { display: grid; gap: var(--space-xs); }
+.slim .quick-row { height: var(--slim-row); padding-left: var(--space-sm); }
+.live-window.slim .choose {
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--round);
+  color: var(--text-dim);
+  font-size: var(--font-label);
+  font-weight: 600;
+}
+.slim .quick-row:has([aria-pressed="true"]) .launch, .slim .quick-row .launch:disabled {
+  display: block;
+  position: absolute;
+  inset: 0 0 0 var(--space-sm);
+  padding: 0;
+  font-weight: 700;
+}
+.slim .quick-row .launch:not(:disabled) { background: var(--accent); color: var(--on-accent); }

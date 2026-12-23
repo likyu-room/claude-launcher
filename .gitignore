@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.lnk
+
+# 이 PC에서만 쓰는 작업 설정
+.claude/
+CLAUDE.md
+AGENTS.md
+HANDOFF.md
+
+# 비밀값
+.env*
+*.key
+*.pem
+*.pfx
+*.p12
