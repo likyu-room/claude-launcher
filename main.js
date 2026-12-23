@@ -652,11 +652,10 @@ const SLIM_WIDTH = 52; // 얇게 접었을 때 너비
 let quitting = false;
 app.on('before-quit', () => { quitting = true; });
 
-async function createTray() {
+function createTray() {
   try {
-    // 작업 표시줄과 같은 그림이 되도록 실행 파일의 아이콘을 그대로 쓴다
-    const icon = await app.getFileIcon(process.execPath, { size: 'normal' }).catch(() => null);
-    tray = new Tray(icon && !icon.isEmpty() ? icon : path.join(__dirname, 'build', 'icon.ico'));
+    // app.getFileIcon(실행 파일)은 윈도우 기본 그림을 돌려줄 때가 있어 아이콘 파일을 바로 쓴다
+    tray = new Tray(path.join(__dirname, 'build', 'icon.ico'));
   } catch (e) {
     console.error('트레이 아이콘을 만들지 못함 — X 를 누르면 예전처럼 꺼진다:', e);
     return;
@@ -667,7 +666,7 @@ async function createTray() {
 
 function updateTray() {
   if (!tray) return;
-  tray.setToolTip(t('Claude 프로젝트 런처'));
+  tray.setToolTip(t('클로드 런처'));
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: t('열기'), click: showWindow },
     { label: t('옆 목록'), click: () => setLive(!loadSettings().live.open) },
