@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
-  <title>옆 목록</title>
+  <title>사이드바</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="live.css">
 </head>
 <body class="live-window">
   <header class="live-bar">
-    <h1>옆 목록</h1>
+    <h1>사이드바</h1>
     <button id="toggle-slim" aria-label="얇게 접기" title="얇게 접기" aria-expanded="true" aria-controls="sessions"></button>
-    <button id="close-live" aria-label="옆 목록 닫기" title="옆 목록 닫기">×</button>
+    <button id="close-live" aria-label="사이드바 닫기" title="사이드바 닫기">×</button>
   </header>
   <main id="sessions">
-    <h2>켜진 것 <span id="count"></span></h2>
+    <h2>켜진 프로젝트 <span id="count"></span></h2>
     <div id="running"></div>
-    <h2><button id="toggle-quick" aria-expanded="false" aria-controls="quick" title="자주 쓰는 것 접기·펼치기"><span class="full-title">자주 쓰는 것</span><span class="short-title">★ <span id="star-count">0</span></span></button></h2>
+    <h2><button id="toggle-quick" aria-expanded="false" aria-controls="quick" title="자주 쓰는 프로젝트 접기·펼치기"><span class="full-title">자주 쓰는 프로젝트</span><span class="short-title">★ <span id="star-count">0</span></span></button></h2>
     <div id="quick" hidden></div>
   </main>
   <button id="show-launcher">전체 런처 열기</button>

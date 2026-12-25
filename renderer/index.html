@@ -23,7 +23,7 @@
   <div class="toolbar">
     <div role="group" aria-label="켜기">
       <button id="open-batch" class="primary-btn" aria-haspopup="dialog" title="켤 프로젝트를 한 번에 고릅니다">여러 개 켜기</button>
-      <button id="toggle-live" class="secondary-btn" title="옆 목록을 열거나 닫습니다. 숫자는 터미널 탭이 열려 있는 프로젝트 수입니다">옆 목록 <span id="live-count">0</span></button>
+      <button id="toggle-live" class="secondary-btn" title="사이드바를 열거나 닫습니다. 숫자는 켜진 프로젝트 수입니다">사이드바 <span id="live-count">0</span></button>
     </div>
     <div role="group" aria-label="보기">
       <select id="sort" title="정렬 기준" aria-label="정렬 기준">
@@ -110,6 +110,10 @@
       <div id="batch-list"></div>
       <div class="field">
         <div class="field row">
+          <input id="batch-resume" type="checkbox">
+          <label for="batch-resume">지난 대화 이어서 켜기</label>
+        </div>
+        <div class="field row">
           <input id="batch-remote" type="checkbox" aria-describedby="batch-help">
           <label for="batch-remote">모두 원격으로 켜기</label>
         </div>
@@ -137,14 +141,14 @@
             </select>
           </label>
           <div class="look-heading">
-            <h3><label for="theme">런처 화면</label></h3>
+            <h3><label for="theme">런처 테마</label></h3>
             <select id="theme" aria-describedby="theme-help">
               <option value="system">시스템 설정에 맞춤</option>
               <option value="light">밝게</option>
               <option value="dark" selected>어둡게</option>
             </select>
           </div>
-          <p id="theme-help" class="muted">런처 창과 옆 목록에만 적용됩니다. 터미널 색은 바뀌지 않습니다.</p>
+          <p id="theme-help" class="muted">런처 창과 사이드바에만 적용됩니다. 터미널 색은 바뀌지 않습니다.</p>
         </section>
 
         <section class="settings-section">
@@ -199,6 +203,8 @@
               <label for="look-font">글꼴</label>
               <select id="look-font" aria-describedby="font-intro"></select>
               <p id="font-intro" class="muted"></p>
+              <label for="look-weight">굵기</label>
+              <select id="look-weight" disabled></select>
               <p id="font-preview" aria-hidden="true">가나다라 한글 보기 ABC abc 0123 {}[] =&gt;</p>
             </div>
             <div class="look-ranges">

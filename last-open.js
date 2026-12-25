@@ -54,7 +54,7 @@ function lastOpen(state, sessions) {
   return continuing ? state.prev : recentlyOpen(state.seen);
 }
 
-// 옆 목록의 '자주 쓰는 것': 별표한 것, 그다음 최근에 켠 것 5개. 켜져 있거나 없어진 폴더는 뺀다
+// 사이드바의 '자주 쓰는 프로젝트': 즐겨찾기한 것, 그다음 최근에 켠 것 5개. 켜져 있거나 없어진 폴더는 뺀다
 function quickDirs(favorites, recents, openDirs, exists, recentMax = 5) {
   const used = new Set(openDirs.map((d) => d.toLowerCase()));
   const take = (dirs, max) => {

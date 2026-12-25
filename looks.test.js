@@ -32,6 +32,8 @@ assert.strictEqual(twice.defaultProfile, '{u}');
 assert.strictEqual(wt.profiles.list.length, 1);
 const off = applyLook(twice, null, {}, {});
 assert.ok(!('theme' in off) && !('tabWidthMode' in off));
+const fontOf = (custom) => applyLook({}, look, custom, {}).profiles.list[0].font;
+assert.deepEqual([fontOf({}).weight, fontOf({ weight: 700 }).weight, fontOf({}).face], [400, 700, 'Sarasa Mono K']);
 // 꾸미기를 끄면 꾸미기 전의 테마와 탭 너비로 돌아간다
 {
   const LOOK = require('./looks/themes.json')[0];

@@ -6,7 +6,8 @@ const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 const { EMPTY, track, lastOpen, projectOf, quickDirs } = require('./last-open');
 const { suggestFolders, folderKind } = require('./first-run');
-const { PROFILE_GUID, assignColors, pickSolo, tabColor, byGroup, applyLook } = require('./looks');
+const { PROFILE_GUID, assignColors, pickSolo, tabColor, byGroup, applyLook, DEFAULT_FONT } = require('./looks');
+const { MODELS, fullModel, modelLabel, lastAnswer, sessionModel, withoutChoice, tabScript, encode, TAB_MARK } = require('./models');
 
 // 이름만 적으면 윈도우가 프로젝트 폴더에 든 같은 이름의 가짜 파일을 먼저 켤 수 있다. 윈도우 프로그램은 늘 전체 경로로 켠다
 const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
@@ -37,11 +38,13 @@ const DEFAULT_SETTINGS = {
   soloColors: {},          // { [그룹 없는 프로젝트 경로(소문자)]: 색 번호 }
   groupColors: {},         // { [그룹 이름]: 색 번호 } — 색 자체는 고른 분위기(looks/themes.json)가 정한다
   // 터미널 모양. id: null = 첫 번째 분위기, '' = 꾸미지 않음. 나머지는 비워 두면 분위기의 기본값
-  look: { id: null, font: '', fontSize: null, padding: null, opacity: null, image: true, imageFile: '' },
+  look: { id: null, font: '', weight: null, fontSize: null, padding: null, opacity: null, image: true, imageFile: '' },
   collapsed: [],           // 접어 둔 그룹 이름 ('' = 그룹 없음)
   titles: {},              // { [절대경로]: 표시 이름 } — 폴더 이름은 그대로 둔다
   compact: false,
   closeOnLaunch: false,
+  batchResume: false,      // 여러 개 켜기에서 지난 대화를 이어서 켤지. 마지막 선택을 기억한다
+  skipModelConfirm: false, // 모델을 바꿀 때 묻지 않기
   remoteOnLaunch: false,   // 프로젝트를 켤 때 원격도 같이 켤지. 여러 개 켜기 창에서는 그때만 바꿀 수 있다
   live: { open: false, width: 240, quickOpen: true, slim: false },  // 터미널이나 런처 옆에 붙는 세로 목록
   sort: 'recent'           // 'recent' | 'name' | 'modified'
@@ -274,16 +277,19 @@ async function runningSessions() {
     try {
       const s = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
       if (typeof s.cwd !== 'string' || !s.cwd || !Number.isInteger(s.pid) || !isAlive(s.pid)) continue;
-      out.push({ pid: s.pid, cwd: s.cwd, status: s.status || null, kind: s.kind, startedAt: s.startedAt, procStart: s.procStart,
+      out.push({ pid: s.pid, cwd: s.cwd, status: s.status || null, kind: s.kind, startedAt: s.startedAt, procStart: s.procStart, sessionId: s.sessionId,
         name: s.nameSource === 'derived' ? '' : String(s.name || '') });
     } catch { /* 쓰는 중이거나 깨진 파일은 건너뛴다 */ }
   }
   await verifyStarts(out);
+  for (const s of out) Object.assign(s, tabInfo.get(`${s.pid}:${s.procStart}`));
   return out.filter((s) => sameProcess.get(`${s.pid}:${s.procStart}`) !== false);
 }
 
 // { 'pid:procStart': 그 pid 가 정말 그 세션인가 } — 처음 보는 세션만 PowerShell 로 한 번 확인한다
 const sameProcess = new Map();
+// { 'pid:procStart': { shell: 런처가 연 탭이면 그 셸의 pid(아니면 0), command: 클로드를 켠 명령 } }
+const tabInfo = new Map();
 
 async function verifyStarts(sessions) {
   const unknown = sessions.filter((s) =>
@@ -291,7 +297,10 @@ async function verifyStarts(sessions) {
   if (!unknown.length) return;
   const script = `foreach ($i in ${unknown.map((s) => s.pid).join(',')}) {` +
     ' $p = Get-Process -Id $i -ErrorAction SilentlyContinue;' +
-    ' if ($p -and $p.StartTime) { "$i`:$($p.StartTime.ToFileTimeUtc())" } }; "done"';
+    ' if ($p -and $p.StartTime) { "$i`:$($p.StartTime.ToFileTimeUtc())";' +
+    ' $w = Get-CimInstance Win32_Process -Filter "ProcessId=$i"; $shell = Get-CimInstance Win32_Process -Filter "ProcessId=$($w.ParentProcessId)";' +
+    ` $own = if ("$($shell.CommandLine)".Contains('${TAB_MARK}')) { $shell.ProcessId } else { 0 };` +
+    ' "tab $i $own $([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$w.CommandLine)))" } }; "done"';
   const lines = await new Promise((resolve) => {
     execFile(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', script],
       { windowsHide: true, timeout: 15000 },
@@ -302,6 +311,8 @@ async function verifyStarts(sessions) {
   for (const s of unknown) {
     const key = `${s.pid}:${s.procStart}`;
     sameProcess.set(key, !checked || lines.includes(key));
+    const [, , shell, command] = (lines.find((l) => l.startsWith(`tab ${s.pid} `)) || '').split(' ');
+    tabInfo.set(key, { shell: Number(shell) || 0, command: Buffer.from(command || '', 'base64').toString('utf8') });
   }
 }
 
@@ -460,18 +471,19 @@ $fonts = foreach ($f in [Windows.Media.Fonts]::SystemFontFamilies) {
     if (-not $hangul -and ($map.ContainsKey(0x4E00) -or $map.ContainsKey(0x20000))) { continue }
     $face = $f.FamilyNames[$en]; if (-not $face) { $face = $f.Source }
     $label = $f.FamilyNames[$ko]; if (-not $label) { $label = $face }
-    @{ face = $face; label = $label; hangul = $hangul }
+    $weights = @($f.FamilyTypefaces | Where-Object { $_.Style -eq [Windows.FontStyles]::Normal -and -not (New-Object Windows.Media.Typeface($f, $_.Style, $_.Weight, $_.Stretch)).IsBoldSimulated } | ForEach-Object { $_.Weight.ToOpenTypeWeight() } | Sort-Object -Unique)
+    @{ face = $face; label = $label; hangul = $hangul; weights = $weights }
   } catch { }
 }
-ConvertTo-Json @($fonts) -Compress
+ConvertTo-Json @($fonts) -Compress -Depth 4
 `;
 // 폭만 같으면 되는 것이 아니다. 장식 글꼴, 점자, 도장 글꼴까지 딸려 와서 눈으로 보고 읽기 좋은 것만 적어 둔다.
 // { [글꼴 이름]: [보이는 이름, 짧은 느낌, 소개] } — 설치된 것만 이 순서로 보인다
 const PIXEL = ' 도트 글꼴이라 글자 크기에 따라 흐려질 수 있으니, 또렷한 크기를 찾아보세요.';
 const FONTS = {
-  'NanumGothicCoding': ['나눔고딕코딩', '얇고 단정함', '처음부터 쓰던 글꼴입니다. 얇고 단정합니다.'],
-  'LXGW WenKai Mono KR': ['문해 (LXGW WenKai)', '붓글씨 느낌', '붓으로 쓴 듯 부드럽습니다. 긴 글을 편하게 읽고 싶을 때 좋습니다.'],
   'Sarasa Mono K': ['Sarasa Mono K', '깔끔한 고딕', '한글 간격이 촘촘하고 자연스럽습니다. 무엇을 고를지 모를 때 무난합니다.'],
+  'NanumGothicCoding': ['나눔고딕코딩', '얇고 단정함', '획이 얇고 단정합니다. 예전 기본 글꼴입니다.'],
+  'LXGW WenKai Mono KR': ['문해 (LXGW WenKai)', '붓글씨 느낌', '붓으로 쓴 듯 부드럽습니다. 긴 글을 편하게 읽고 싶을 때 좋습니다.'],
   'Jetendard': ['Jetendard', '요즘 앱 느낌', '프리텐다드 한글과 JetBrains Mono 영어를 합쳤습니다. 글자 사이가 넓은 편입니다.'],
   'Monoplex KR': ['Monoplex KR', '단정한 고딕', '한글과 영어의 굵기가 고르고 차분합니다.'],
   'D2Coding': ['D2Coding', '또렷한 코딩용', '네이버가 만들었습니다. 작은 글씨도 또렷하고 1, l, I 처럼 헷갈리는 글자가 잘 구별됩니다.'],
@@ -485,6 +497,7 @@ const FONTS = {
 };
 // 함께 넣어 주는 글꼴(모두 OFL, fonts/licenses). 설치되어 있지 않으면 고를 때 내 계정에만 설치한다
 const BUNDLED = {
+  'Sarasa Mono K': [['Sarasa Mono K', 'SarasaMonoK-Regular.ttf'], ['Sarasa Mono K Bold', 'SarasaMonoK-Bold.ttf']],
   'NanumGothicCoding': [['NanumGothicCoding', 'NanumGothicCoding-Regular.ttf'], ['NanumGothicCoding Bold', 'NanumGothicCoding-Bold.ttf']],
   'LXGW WenKai Mono KR': [['LXGW WenKai Mono KR Medium', 'LXGWWenKaiMonoKR-Medium.ttf']],
   'D2Coding': [['D2Coding', 'D2Coding.ttf']],
@@ -496,7 +509,7 @@ const BUNDLED = {
 // 지금 고른 터미널 글꼴이 없으면 설치한다
 async function ensureFont() {
   const { look, terminal } = loadSettings();
-  const face = look.font || 'NanumGothicCoding';
+  const face = look.font || DEFAULT_FONT;
   if (look.id === '' || terminal !== 'wt' || !BUNDLED[face]) return;
   if ((await listFonts()).find((f) => f.face === face)?.installed) return;
   const dir = path.join(process.env.LOCALAPPDATA, 'Microsoft', 'Windows', 'Fonts');
@@ -533,7 +546,8 @@ function listFonts() {
           const found = new Map(JSON.parse(stdout).map((f) => [f.face, f]));
           resolve(Object.entries(FONTS).filter(([face]) => found.has(face) || BUNDLED[face])
             .map(([face, [label, feel, intro, pixel]]) => ({ face, label, feel, intro, pixel, installed: found.has(face),
-              hangul: found.has(face) ? found.get(face).hangul : true, file: BUNDLED[face]?.[0][1] })));
+              hangul: found.has(face) ? found.get(face).hangul : true,
+              weights: found.has(face) ? [].concat(found.get(face).weights) : BUNDLED[face].length > 1 ? [400, 700] : [400], file: BUNDLED[face]?.[0][1] })));
         } catch {
           fontList = null; // 다음에 설정을 열 때 다시 읽는다
           resolve([]);
@@ -577,21 +591,33 @@ const isProjectDir = (dir) => typeof dir === 'string' && path.isAbsolute(dir) &&
 // wt 는 인자 안의 ; 도 명령 구분자로 읽는다
 const wtArg = (text) => text.replace(/;/g, '\\;');
 
-async function launchMany(dirPaths, remote) {
+async function launchMany(dirPaths, remote, resume = false) {
+  const open = resume ? await openIds() : [];
   // 같은 그룹의 탭이 나란히 붙도록 그룹 순서로 켠다
   for (const [i, dirPath] of byGroup(dirPaths.filter(isProjectDir), loadSettings().groups).entries()) {
     if (i) await new Promise((resolve) => setTimeout(resolve, LAUNCH_GAP_MS));
-    launchProject(dirPath, remote);
+    launchProject(dirPath, remote, { resume: resume ? lastConversation(dirPath, open) : '' });
   }
 }
 
 // 선택한 폴더를 cwd 로 하는 터미널에서 claude 를 띄운다. Windows Terminal 이면 창 하나에 탭으로 모은다
-function launchProject(dirPath, remote) {
+function launchProject(dirPath, remote, { model = '', resume = '' } = {}) {
   const { terminal, claudeArgs, titles, groups } = loadSettings();
-  let claudeCmd = ('claude ' + String(claudeArgs || '').replace(/[\r\n]+/g, ' ')).trim();
-  if (remote && !/--(remote-control|rc)(?=\s|$)/.test(claudeCmd)) {
-    claudeCmd += ` --remote-control ${remoteName(titles[dirPath] || path.basename(dirPath))}`;
-  }
+  const args = String(claudeArgs || '').replace(/[\r\n]+/g, ' ');
+  const command = (choice) => {
+    let cmd = `claude ${withoutChoice(args, choice)}`.trim();
+    if (remote && !/--(remote-control|rc)(?=\s|$)/.test(cmd)) {
+      cmd += ` --remote-control ${remoteName(titles[dirPath] || path.basename(dirPath))}`;
+    }
+    return cmd;
+  };
+  let first = command({ model, resume });
+  if (model) first += ` --model ${model}`;
+  if (resume) first += ` --resume ${resume}`;
+  // 세 가지 터미널 모두 같은 PowerShell 글로 켜서, 켜 둔 채로 모델을 바꾸거나 탭까지 끌 수 있게 한다
+  // 명령 프롬프트는 이 글이 0으로 끝나면(끄기) 창을 닫는다. 직접 끝냈을 때는 1을 돌려주어 창을 남긴다.
+  // PowerShell 스크립트를 막아 둔 PC에서도 이 터미널로는 켜져야 하므로 그 창에서만 풀어 준다
+  const script = encode(tabScript({ first, again: command({ model: true, resume: true }), dir: TABS_DIR() }) + (terminal === 'cmd' ? 'exit 1' : ''));
 
   let child;
   if (terminal === 'wt') {
@@ -599,19 +625,19 @@ function launchProject(dirPath, remote) {
     child = spawn('wt.exe', ['-w', 'claude-launcher', 'new-tab',
       ...(lookReady ? ['-p', PROFILE_GUID] : []), '--tabColor', color,
       '--title', tabTitle(dirPath), '--suppressApplicationTitle', // 없으면 탭이 전부 'Claude Code' 로 바뀐다
-      '-d', wtArg(dirPath), POWERSHELL, '-NoExit', '-Command', wtArg(claudeCmd)], {
+      '-d', wtArg(dirPath), POWERSHELL, '-NoExit', '-EncodedCommand', script], {
       detached: true,
       stdio: 'ignore'
     });
   } else if (terminal === 'cmd') {
-    child = spawn(CMD, ['/c', 'start', '', CMD, '/k', claudeCmd], {
+    child = spawn(CMD, ['/c', 'start', '', CMD, '/k', `${POWERSHELL} -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${script} && exit`], {
       cwd: dirPath,
       env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' }, // cmd 가 프로젝트 폴더의 claude.bat 을 먼저 켜지 않게
       detached: true,
       stdio: 'ignore'
     });
   } else {
-    child = spawn(CMD, ['/c', 'start', '', POWERSHELL, '-NoExit', '-Command', claudeCmd], {
+    child = spawn(CMD, ['/c', 'start', '', POWERSHELL, '-NoExit', '-EncodedCommand', script], {
       cwd: dirPath,
       detached: true,
       stdio: 'ignore'
@@ -622,6 +648,167 @@ function launchProject(dirPath, remote) {
 
   const s = loadSettings();
   saveSettings({ recents: { ...s.recents, [dirPath]: Date.now() } });
+}
+
+// ── 켜진 세션의 모델 바꾸기와 끄기 ─────────────────────────
+const TABS_DIR = () => path.join(DATA_DIR(), 'tabs');
+const CLAUDE_DIR = path.join(os.homedir(), '.claude');
+const TAIL_BYTES = 512 * 1024;
+const answers = new Map(); // { [대화 기록 파일]: { stamp, answer } } — 바뀌지 않은 파일은 다시 읽지 않는다
+
+const conversationDir = (cwd) => path.join(CLAUDE_DIR, 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'));
+
+// 대화 기록에서 마지막으로 답한 모델. 답한 적이 없거나 파일이 없으면 null
+function readAnswer(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const { size, mtimeMs } = fs.fstatSync(fd);
+    const stamp = `${size}:${mtimeMs}`;
+    const known = answers.get(file);
+    if (known?.stamp === stamp) return known.answer;
+    const data = Buffer.alloc(Math.min(size, TAIL_BYTES));
+    fs.readSync(fd, data, 0, data.length, size - data.length);
+    // 끝부분에 답이 없으면(긴 도구 결과) 전에 읽은 것을 그대로 쓴다
+    const answer = lastAnswer(data.toString('utf8')) || known?.answer || null;
+    answers.set(file, { stamp, answer });
+    return answer;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const conversationFile = (s) => (SESSION_ID.test(s.sessionId) ? path.join(conversationDir(s.cwd), `${s.sessionId}.jsonl`) : '');
+
+// 따로 정하지 않고 켤 때의 모델
+function defaultModel(dir) {
+  for (const file of [path.join(dir, '.claude', 'settings.local.json'), path.join(dir, '.claude', 'settings.json'), path.join(CLAUDE_DIR, 'settings.json')]) {
+    try {
+      const { model } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (typeof model === 'string' && model) return model;
+    } catch { /* 없는 파일 */ }
+  }
+  return '';
+}
+
+const modelOf = (s) => fullModel(sessionModel({ answer: readAnswer(conversationFile(s)), startedAt: s.startedAt, command: s.command, fallback: defaultModel(s.cwd) }));
+
+// 이 폴더에서 마지막으로 나눈 대화. 답이 하나도 없는 대화는 이어 열 수 없고, 지금 켜져 있는 대화는 두 번 열면 엉키므로 건너뛴다
+function lastConversation(dirPath, open = []) {
+  const dir = conversationDir(dirPath);
+  try {
+    return fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl') && SESSION_ID.test(f.slice(0, -6)) && !open.includes(f.slice(0, -6)))
+      .map((f) => ({ id: f.slice(0, -6), file: path.join(dir, f), at: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.at - a.at).slice(0, 10).find((c) => readAnswer(c.file))?.id || '';
+  } catch {
+    return '';
+  }
+}
+
+const isBusy = (s) => Boolean(s.status) && s.status !== 'idle';
+const findSession = async (pid) => (await runningSessions()).find((s) => s.pid === pid && s.kind === 'interactive');
+const notice = (text) => { if (liveWin && !liveWin.isDestroyed()) liveWin.webContents.send('live:notice', text); };
+
+// 탭의 셸에 쪽지를 남기고 클로드만 끈다. 셸이 쪽지를 읽고 같은 탭에서 이어 열거나 탭을 닫는다
+function endSession(s, next) {
+  const file = path.join(TABS_DIR(), `${s.shell}.next`);
+  try {
+    fs.mkdirSync(TABS_DIR(), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(next), 'utf8');
+    process.kill(s.pid);
+    return true;
+  } catch (e) {
+    console.error('세션을 끄지 못함:', e);
+    fs.rmSync(file, { force: true });
+    return false;
+  }
+}
+
+const OLD_TAB = () => t("예전에 켠 탭이라 여기서 바꾸거나 끌 수 없습니다. 탭을 닫고 '지난 대화 이어서 켜기'로 한 번만 다시 켜 주세요");
+
+async function switchModel(pid, model) {
+  if (!MODELS.some((m) => m.id === model)) return;
+  const check = async () => {
+    const s = await findSession(pid);
+    if (!s) return;
+    if (!s.shell) return notice(OLD_TAB());
+    if (isBusy(s)) return notice(t('작업이 끝난 뒤에 바꿀 수 있습니다'));
+    return s;
+  };
+  let s = await check();
+  if (!s || modelOf(s) === model) return;
+  if (!loadSettings().skipModelConfirm) {
+    const { response, checkboxChecked } = await dialog.showMessageBox(liveWin, {
+      type: 'question', noLink: true, defaultId: 0, cancelId: 1, title: t('모델 바꾸기'),
+      message: t('{name} 모델로 바꿀까요?', { name: modelLabel(model) }),
+      detail: t('같은 탭에서 대화를 이어서 다시 엽니다. 입력창에 쓰다 만 글과 뒤에서 돌던 작업은 사라집니다.'),
+      buttons: [t('바꾸기'), t('취소')], checkboxLabel: t('다시 묻지 않기')
+    });
+    if (response !== 0) return;
+    if (checkboxChecked) saveSettings({ skipModelConfirm: true });
+    s = await check(); // 묻는 동안 일을 시작했을 수 있다
+    if (!s) return;
+  }
+  // 아직 나눈 말이 없으면 이어 열 대화도 없다
+  const id = readAnswer(conversationFile(s)) ? s.sessionId : '';
+  if (!endSession(s, { model, id })) notice(t('모델을 바꾸지 못했습니다'));
+}
+
+async function closeSession(pid) {
+  let s = await findSession(pid);
+  if (!s) return;
+  if (!s.shell) return notice(OLD_TAB());
+  if (isBusy(s)) {
+    const { response } = await dialog.showMessageBox(liveWin, {
+      type: 'warning', noLink: true, defaultId: 1, cancelId: 1, title: t('끄기'),
+      message: t('아직 일하는 중입니다. 그래도 끌까요?'), detail: t('하던 일이 끊깁니다. 지금까지의 대화는 저장되어 있습니다.'),
+      buttons: [t('끄기'), t('취소')]
+    });
+    if (response !== 0 || !(s = await findSession(pid))) return;
+  }
+  if (!endSession(s, { off: true })) notice(t('끄지 못했습니다'));
+}
+
+// 창이 좁아도 잘리지 않게 윈도우 메뉴를 쓴다
+async function sessionMenu(pid, withClose) {
+  const s = await findSession(pid);
+  if (!s || !liveWin) return;
+  const now = modelOf(s);
+  const items = MODELS.map(({ id, label }) => ({ label, type: 'radio', checked: id === now, click: () => switchModel(pid, id) }));
+  // 목록에 없는 예전 모델이면 맨 위에 지금 것을 보여 준다. 없으면 윈도우가 첫 줄을 고른 것처럼 그린다
+  if (!MODELS.some((m) => m.id === now)) items.unshift({ label: modelLabel(now) || t('기본값'), type: 'radio', checked: true, enabled: false });
+  if (withClose) items.push({ type: 'separator' }, { label: t('끄기'), click: () => closeSession(pid) });
+  Menu.buildFromTemplate(items).popup({ window: liveWin });
+}
+
+const openIds = async () => (await runningSessions()).map((s) => s.sessionId);
+
+async function launchMenu(dir, win, onStart) {
+  if (!win || !isProjectDir(dir)) return;
+  const resume = lastConversation(dir, await openIds());
+  const start = (choice) => {
+    launchProject(dir, loadSettings().remoteOnLaunch, choice);
+    onStart();
+  };
+  Menu.buildFromTemplate([
+    { label: t('지난 대화 이어서 켜기'), enabled: Boolean(resume), click: () => start({ resume }) },
+    { type: 'separator' },
+    { label: t('새 대화로 켜기'), enabled: false },
+    ...MODELS.map(({ id, label }) => ({ label, click: () => start({ model: id }) }))
+  ]).popup({ window: win });
+}
+
+async function quickMenu(dir) {
+  await requireQuick(dir);
+  await launchMenu(dir, liveWin, () => liveWin?.webContents.send('live:launching', dir));
+}
+
+// 목록에 보여 준 것만 켜거나 바꾼다
+async function requireQuick(dir) {
+  if (!(await liveItems()).quick.some((q) => q.dir === dir)) throw new Error(t('목록에 없는 프로젝트입니다.'));
 }
 
 // 창이 열리지 못한 채 앱이 조용히 종료되는 것을 막고, 원인을 눈에 보이게 남긴다
@@ -640,7 +827,7 @@ function reportFatal(where, err) {
   dialog.showErrorBox(t('런처 오류'), `${t(where)}\n\n${detail}`);
 }
 
-process.on('uncaughtException', (err) => reportFatal('처리되지 않은 예외', err));
+process.on('uncaughtException', (err) => reportFatal('예상하지 못한 오류가 났습니다', err));
 
 // 트레이 아이콘. 완전히 끄는 것은 여기 '종료' 로만 한다
 let tray = null;
@@ -669,7 +856,7 @@ function updateTray() {
   tray.setToolTip(t('클로드 런처'));
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: t('열기'), click: showWindow },
-    { label: t('옆 목록'), click: () => setLive(!loadSettings().live.open) },
+    { label: t('사이드바'), click: () => setLive(!loadSettings().live.open) },
     { type: 'separator' },
     { label: t('종료'), click: () => app.quit() }
   ]));
@@ -683,7 +870,7 @@ function showWindow() {
   win.focus();
 }
 
-// ── 옆 목록 창 ─────────────────────────
+// ── 사이드바 창 ─────────────────────────
 // 터미널 탭이 많아지면 한 줄에서 밀려나 안 보인다. 켜진 것과 자주 쓰는 것을 세로로 보여 주는 좁은 창을 터미널이나 런처 옆에 붙인다
 async function liveItems() {
   const { roots, projects, titles, groups, favorites, recents, live } = loadSettings();
@@ -696,7 +883,7 @@ async function liveItems() {
   for (const s of await runningSessions()) {
     if (s.kind !== 'interactive') continue;
     const dir = projectOf(s.cwd, roots, projects) || s.cwd;
-    rows.push({ ...describe(dir), pid: s.pid, name: s.name, status: s.status });
+    rows.push({ ...describe(dir), pid: s.pid, name: s.name, status: s.status, model: modelLabel(modelOf(s)), managed: Boolean(s.shell) });
   }
   rows.sort((a, b) =>
     (!a.group - !b.group) || a.group.localeCompare(b.group, 'ko') || a.title.localeCompare(b.title, 'ko') || a.pid - b.pid);
@@ -721,6 +908,7 @@ public static class D {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
@@ -795,7 +983,8 @@ public static class D {
     if (check) { lastX = m.l; lastY = m.t; lastH = m.b - m.t; }
     bool size = h != lastH, moved = size || x != lastX || y != lastY;
     // 옆에 있을 때는 터미널 바로 뒤, 겹칠 때는 터미널을 쓰는 동안만 앞에 둔다
-    bool order = over ? fg == wt && GetWindow(wt, 3) != me : GetWindow(wt, 2) != me;
+    // 확인 창이 떠 있으면(그동안 사이드바는 눌리지 않는다) 순서를 그대로 둔다. 옮기면 확인 창까지 터미널 뒤로 끌려간다
+    bool order = IsWindowEnabled(me) && (over ? fg == wt && GetWindow(wt, 3) != me : GetWindow(wt, 2) != me);
     if (moved || order) SetWindowPos(me, over ? IntPtr.Zero : wt, x - edge.l, y - edge.t, w + edge.l + edge.r, h + edge.t + edge.b, 0x4010u | (order ? 0u : 4u) | (size ? 0u : 1u));
     lastX = x; lastY = y; lastH = h;
     Say(over ? "over" : left ? "left" : "right");
@@ -898,7 +1087,7 @@ function createLive() {
     y: area.y + 16,
     minWidth: slim ? SLIM_WIDTH : LIVE_MIN_WIDTH,
     minHeight: 160,
-    title: t('옆 목록'),
+    title: t('사이드바'),
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: windowColors().color,
     show: false,
@@ -920,7 +1109,7 @@ function createLive() {
   });
   win.on('session-end', () => { quitting = true; });
   win.on('closed', () => { liveWin = null; });
-  win.loadFile(path.join(__dirname, 'renderer', 'live.html')).catch((err) => console.error('옆 목록을 열지 못함:', err));
+  win.loadFile(path.join(__dirname, 'renderer', 'live.html')).catch((err) => console.error('사이드바를 열지 못함:', err));
 }
 
 function createWindow() {
@@ -971,12 +1160,12 @@ function createWindow() {
   });
 
   win.webContents.on('render-process-gone', (_e, details) => {
-    reportFatal('화면 프로세스가 종료되었습니다', `reason=${details.reason} exitCode=${details.exitCode}`);
+    reportFatal('화면이 갑자기 꺼졌습니다', `reason=${details.reason} exitCode=${details.exitCode}`);
   });
 
   win.loadFile(path.join(__dirname, 'renderer', 'index.html')).catch((err) => {
     clearTimeout(showTimer);
-    reportFatal('index.html 로드 실패', err);
+    reportFatal('화면 파일을 불러오지 못했습니다', err);
   });
 
   return win;
@@ -1070,7 +1259,7 @@ if (!app.requestSingleInstanceLock()) {
         throw new Error(t('지원하지 않는 언어입니다.'));
       }
       if (Object.hasOwn(patch, 'theme')) {
-        if (!THEMES.includes(patch.theme)) throw new Error(t('지원하지 않는 런처 화면 설정입니다.'));
+        if (!THEMES.includes(patch.theme)) throw new Error(t('지원하지 않는 런처 테마입니다.'));
         nativeTheme.themeSource = patch.theme;
       }
       if (patch.groups) patch.groupColors = assignColors(patch.groups, loadSettings().groupColors);
@@ -1097,15 +1286,17 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('live:quickOpen', (_e, open) => {
       saveSettings({ live: { ...loadSettings().live, quickOpen: Boolean(open) } });
     });
+    ipcMain.handle('live:sessionMenu', (_e, pid, withClose) => sessionMenu(pid, Boolean(withClose)));
+    ipcMain.handle('live:quickMenu', (_e, dirPath) => quickMenu(dirPath));
+    ipcMain.handle('live:close', (_e, pid) => closeSession(pid));
     ipcMain.handle('live:slim', (_e, slim) => setSlim(Boolean(slim)));
     ipcMain.handle('live:launch', async (_e, dirPath) => {
-      // 목록에 보여 준 것만 켠다
-      if (!(await liveItems()).quick.some((q) => q.dir === dirPath)) throw new Error(t('목록에 없는 프로젝트입니다.'));
+      await requireQuick(dirPath);
       await launchMany([dirPath], loadSettings().remoteOnLaunch);
       return true;
     });
     ipcMain.handle('live:favorite', async (_e, dirPath, on) => {
-      if (!(await liveItems()).quick.some((q) => q.dir === dirPath)) throw new Error(t('목록에 없는 프로젝트입니다.'));
+      await requireQuick(dirPath);
       const others = loadSettings().favorites.filter((f) => f.toLowerCase() !== dirPath.toLowerCase());
       const { favorites } = saveSettings({ favorites: on ? [...others, dirPath] : others });
       mainWin?.webContents.send('favorites:changed', favorites); // 런처 창이 옛 별표로 덮어쓰지 않게 알린다
@@ -1127,8 +1318,12 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(trackOpen, 5000);
     startFocusHelper(); // 첫 클릭도 바로 되게 미리 켜 둔다
 
-    ipcMain.handle('project:launch', async (e, dirPaths, remote) => {
-      await launchMany(dirPaths, remote);
+    ipcMain.handle('project:menu', (e, dirPath) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      return launchMenu(dirPath, win, () => { if (loadSettings().closeOnLaunch) win.close(); });
+    });
+    ipcMain.handle('project:launch', async (e, dirPaths, remote, resume) => {
+      await launchMany(dirPaths, remote, Boolean(resume));
       if (loadSettings().closeOnLaunch) {
         BrowserWindow.fromWebContents(e.sender)?.close();
       }
@@ -1150,7 +1345,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('dialog:pickFolder', async (e) => {
       const win = BrowserWindow.fromWebContents(e.sender);
       const res = await dialog.showOpenDialog(win, {
-        title: t('프로젝트 루트 폴더 선택'),
+        title: t('프로젝트를 찾을 폴더 선택'),
         properties: ['openDirectory']
       });
       return res.canceled ? null : res.filePaths[0];
@@ -1173,7 +1368,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
-  }).catch((err) => reportFatal('앱 초기화 실패', err));
+  }).catch((err) => reportFatal('런처를 시작하지 못했습니다', err));
 }
 
 app.on('window-all-closed', () => {

@@ -2,7 +2,7 @@
 
 # User guide
 
-[First launch](#first-launch) · [Shortcuts](#shortcuts) · [Launch several](#launch-several) · [Side list](#side-list) · [Terminal look](#terminal-look) · [Continue from anywhere](#continue-from-anywhere) · [Language and theme](#language-and-theme) · [Updates](#updates) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
+[First launch](#first-launch) · [Shortcuts](#shortcuts) · [Launch several](#launch-several) · [Sidebar](#sidebar) · [Terminal look](#terminal-look) · [Continue from anywhere](#continue-from-anywhere) · [Language and theme](#language-and-theme) · [Updates](#updates) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
 
 ## First launch
 
@@ -26,7 +26,7 @@ The terminal is the window where Claude Code runs. If checked, the launcher adds
 | Press | What it does |
 |---|---|
 | Double-click a card, `Enter` | Launch, or go to its tab if it is already running |
-| `Ctrl+Enter` | Launch another session |
+| `Ctrl+Enter` | Launch another conversation |
 | `↑` `↓` `←` `→` | Move between cards |
 | `Ctrl+F` | Search |
 | `F2` | Rename |
@@ -38,16 +38,21 @@ Closing the window keeps the launcher in the system tray. To exit, right-click t
 
 ## Launch several
 
-Check several projects and launch them together. If nothing is running, such as after a restart, the projects you had open last time are already checked.
+Check several projects and launch them together. If nothing is running, such as after a restart, the projects you had open last time are already checked. Check `Resume last conversation` to continue where you left off.
 
-## Side list
+## Sidebar
 
 A vertical list that docks next to your terminal or the launcher and moves with it.
 
-- **Running:** click to go to that tab.
-- **Quick launch:** starred and recent projects. Click `Launch` or double-click.
-- **Star:** hover to the left of a name and click ☆.
+- **Running projects:** click to go to that tab.
+- **Switch model:** click the model name on a running row and pick Fable 5.2, Opus 5.6, Sonnet 5.6 or Haiku 5.5. The conversation reopens in the same tab. Unsent text and background tasks are lost, and you cannot switch while Claude is working or waiting for your answer.
+- **Close:** hover over a running row and click `×`. The tab closes too. The conversation is saved, so you can resume it later.
+- **Resume:** click `▾` next to `Launch` to resume the last conversation, or start a new one with a model you pick. Project cards in the launcher have the same menu, also on right-click.
+- **Frequent projects:** favorites and recent projects. Click `Launch` or double-click.
+- **Favorites:** hover to the left of a name and click ☆.
 - **Collapse to strip:** shrinks the list when space is tight. Each cell shows a two-letter short name; hover to see the full one.
+
+Switching and closing only work for tabs opened by the launcher. Tabs you opened yourself, or with version 1.3.1 or earlier, only show their model. Close them and launch them again.
 
 | Strip color | Meaning |
 |---|---|
@@ -57,13 +62,13 @@ A vertical list that docks next to your terminal or the launcher and moves with 
 
 ## Terminal look
 
-Change the theme, font, font size, padding, opacity and background image under `Settings → Terminal look`. This applies to Windows Terminal only.
+Change the theme, font, weight, font size, padding, opacity and background image under `Settings → Terminal look`. This applies to Windows Terminal only.
 
 - Tab colors match your launcher groups. Projects without a group each get their own color.
 - The tab bar color and tab width also apply to your other terminal windows.
 - Your original settings are kept in the terminal settings folder as `settings.before-launcher.json`.
 
-Six fonts are included and install when you pick them. Most are designed for Korean and English.
+Seven fonts are included and install when you pick them. Most are designed for Korean and English.
 
 ## Continue from anywhere
 
@@ -72,13 +77,13 @@ Turn on the remote option in Settings to start Claude Code Remote Control with e
 ## Language and theme
 
 - **Language:** at the top of Settings. It follows your Windows language at first.
-- **Light or dark:** `Settings → Launcher appearance`.
+- **Light or dark:** `Settings → Launcher theme`.
 
 Available in English, 한국어, 日本語, 简体中文, 繁體中文, Español, Français, Deutsch, Português (Brasil) and Русский. Translations other than Korean are AI-made and have not been checked by native speakers. Please [report](https://github.com/likyu-room/claude-launcher/issues) anything that sounds off.
 
 ## Updates
 
-The launcher checks for a new version at startup and every hour, and downloads it in the background. When it is ready, an **Apply** button appears at the top. Otherwise it is applied when you quit. Running sessions and settings are not affected.
+The launcher checks for a new version at startup and every hour, and downloads it in the background. When it is ready, an **Apply** button appears at the top. Otherwise it is applied when you quit. Running projects and settings are not affected.
 
 To check yourself, click the version number at the top right of Settings.
 

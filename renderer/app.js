@@ -239,7 +239,7 @@ function card(p) {
     const live = document.createElement('button');
     live.className = 'live ' + state;
     live.textContent = label + (sessions.length > 1 ? ' ×' + sessions.length : '');
-    live.title = t('터미널 탭으로 가기 (Enter) · 여러 세션은 누를 때마다 다음 탭으로 이동');
+    live.title = t('탭으로 가기 (Enter) · 여러 개면 누를 때마다 다음 탭으로 이동');
     live.addEventListener('click', (e) => {
       e.stopPropagation();
       focusRunning(p);
@@ -266,7 +266,11 @@ function card(p) {
   const actions = document.createElement('div');
   actions.className = 'card-actions';
   actions.appendChild(miniBtn(sessions.length ? t('하나 더') : t('켜기'), () => launch(p),
-    t('새 세션 켜기 (Ctrl+Enter)'), sessions.length ? '＋' : ''));
+    t('새 대화로 켜기 (Ctrl+Enter)'), sessions.length ? '＋' : ''));
+  const openMenu = () => window.api.launchMenu(p.path).catch(() => {});
+  const menu = miniBtn('▾', openMenu, t('켜는 방법 고르기'));
+  menu.setAttribute('aria-label', menu.title);
+  actions.appendChild(menu);
   actions.appendChild(miniBtn(t('폴더'), () => window.api.reveal(p.path)));
   if (hasCode) actions.appendChild(miniBtn('VS Code', () => window.api.openInCode(p.path), 'VS Code', 'Code'));
   actions.appendChild(miniBtn(t('이름'), () => editTitle(p), t('이름 바꾸기 (F2)')));
@@ -283,6 +287,12 @@ function card(p) {
   });
   node.addEventListener('click', () => select(p.path));
   node.addEventListener('dblclick', () => openProject(p));
+  node.addEventListener('contextmenu', (e) => {
+    if (e.target.matches('input')) return;
+    e.preventDefault();
+    select(p.path);
+    openMenu();
+  });
 
   node.draggable = true;
   node.addEventListener('dragstart', (e) => {
@@ -468,8 +478,8 @@ async function focusRunning(p) {
   focusTurn[p.path] = i + 1;
   const ok = await window.api.focusSession(sessions[i].pid, p.path);
   el.status.textContent = ok
-    ? t('{name} 창으로 전환했습니다', { name: titleOf(p) }) + (sessions.length > 1 ? ` (${i + 1}/${sessions.length})` : '')
-    : t("{name} 창을 찾지 못했습니다 — 카드의 '하나 더' 버튼으로 새로 열 수 있어요", { name: titleOf(p) });
+    ? t('{name} 탭으로 갔습니다', { name: titleOf(p) }) + (sessions.length > 1 ? ` (${i + 1}/${sessions.length})` : '')
+    : t("{name} 탭을 찾지 못했습니다. 카드의 '하나 더'로 새로 켤 수 있습니다", { name: titleOf(p) });
 }
 
 async function launch(p) {
@@ -485,7 +495,7 @@ async function launch(p) {
   settings = await window.api.getSettings();
   if (!isEditing()) render();
   el.status.textContent = already
-    ? t('{name} 하나 더 열었습니다 (이미 {count}개 켜짐)', { name: titleOf(p), count: already })
+    ? t('{name} 하나 더 켰습니다 (이미 {count}개 켜짐)', { name: titleOf(p), count: already })
     : remote ? t('{name} 원격으로 켰습니다', { name: titleOf(p) }) : t('{name} 켰습니다', { name: titleOf(p) });
 }
 
@@ -587,7 +597,7 @@ aboutUpdate.addEventListener('click', async () => {
   renderUpdate(state, version);
 });
 
-// 옆 목록에서 별표를 바꿨을 때
+// 사이드바에서 별표를 바꿨을 때
 window.api.onFavorites((favorites) => {
   if (!settings) return;
   settings.favorites = favorites;
@@ -755,13 +765,14 @@ async function openBatch(button) {
     const restore = !projects.some((p) => sessionsOf(p).length);
     if (!previous.length) {
       const note = document.createElement('p');
-      note.textContent = projects.length ? t('지난번에 켜 둔 기록이 없습니다') : t('표시할 프로젝트가 없습니다');
+      note.textContent = projects.length ? t('지난번에 켠 프로젝트가 없습니다') : t('표시할 프로젝트가 없습니다');
       batchList.append(note);
     }
-    addBatchSection(t('지난번에 켜 둔 것'), previous, true, restore);
+    addBatchSection(t('지난번에 켠 프로젝트'), previous, true, restore);
     addBatchSection(t('다른 프로젝트'), others, false);
     syncBatch();
     batchRemote.checked = settings.remoteOnLaunch;
+    batchResume.checked = settings.batchResume;
     button.focus(); // 대화상자가 닫히면 이 버튼으로 돌아온다.
     batch.showModal();
     batchList.scrollTop = 0;
@@ -781,7 +792,7 @@ async function launchBatch() {
   batch.close();
   el.status.textContent = t('{count}개를 켜는 중…', { count: paths.length });
   try {
-    await window.api.launch(paths, remote);
+    await window.api.launch(paths, remote, batchResume.checked);
     settings = await window.api.getSettings();
     if (!isEditing()) render();
     el.status.textContent = remote
@@ -794,6 +805,8 @@ async function launchBatch() {
   }
 }
 
+const batchResume = $('#batch-resume');
+batchResume.addEventListener('change', () => window.api.setSettings({ batchResume: batchResume.checked }));
 $('#open-batch').addEventListener('click', (e) => openBatch(e.currentTarget));
 $('#compact').addEventListener('click', () => save({ compact: !settings.compact }));
 $('#toggle-live').addEventListener('click', () => window.api.toggleLive());
@@ -951,7 +964,7 @@ function renderRoots() {
 
 // ── 터미널 모양 ───────────────────────────
 const defaultLook = {
-  id: null, font: '', fontSize: null, padding: null, opacity: null, image: true, imageFile: ''
+  id: null, font: '', weight: null, fontSize: null, padding: null, opacity: null, image: true, imageFile: ''
 };
 const ranges = document.querySelectorAll('#look-details input[type="range"]');
 const lookError = $('#look-error');
@@ -997,7 +1010,7 @@ function lookCard(look) {
   return card;
 }
 
-const DEFAULT_FONT = 'NanumGothicCoding';
+const DEFAULT_FONT = 'Sarasa Mono K';
 let fonts = [];
 const previewFonts = new Set();
 
@@ -1018,6 +1031,17 @@ function fontOption(value, text, face) {
   return option;
 }
 
+function weightLabel(weight) {
+  if (weight <= 200) return t('아주 얇게');
+  if (weight <= 300) return t('얇게');
+  if (weight < 400) return t('조금 얇게');
+  if (weight === 400) return t('보통');
+  if (weight <= 500) return t('중간');
+  if (weight <= 600) return t('조금 굵게');
+  if (weight <= 700) return t('굵게');
+  return t('아주 굵게');
+}
+
 function renderFonts() {
   const group = (label, hangul) => {
     const node = document.createElement('optgroup');
@@ -1025,15 +1049,25 @@ function renderFonts() {
     node.append(...fonts.filter((f) => f.hangul === hangul && f.face !== DEFAULT_FONT).map((f) => fontOption(f.face, `${t(f.label)} · ${t(f.feel)}`, f.face)));
     return node;
   };
-  const saved = draftLook.font;
+  const saved = draftLook.font === DEFAULT_FONT ? '' : draftLook.font;
   const select = $('#look-font');
-  select.replaceChildren(fontOption('', t('나눔고딕코딩 · 얇고 단정함 (기본값)'), DEFAULT_FONT));
+  select.replaceChildren(fontOption('', t('Sarasa Mono K · 깔끔한 고딕 (기본값)'), DEFAULT_FONT));
   select.append(...[group(t('한글과 영어'), true), group(t('영어만 (한글은 다른 글꼴로 나옴)'), false)].filter((g) => g.children.length));
   // 예전에 직접 적어 둔 이름이 목록에 없어도 잃지 않는다
   if (saved && ![...select.options].some((o) => o.value === saved)) select.add(fontOption(saved, saved, saved));
   select.value = saved;
   const font = fonts.find((f) => f.face === (saved || DEFAULT_FONT));
   $('#font-intro').textContent = [font && t(font.intro) + t(font.pixel || ''), font?.installed === false && t('고르면 내 계정에 설치됩니다.')].filter(Boolean).join(' ');
+
+  const weights = font?.weights || [];
+  const target = draftLook.weight ?? 400;
+  const weight = weights.length ? weights.reduce((best, w) =>
+    Math.abs(w - target) < Math.abs(best - target) ? w : best) : target;
+  const picker = $('#look-weight');
+  picker.replaceChildren(...weights.map(w => new Option(weightLabel(w), w)));
+  picker.value = String(weight);
+  picker.disabled = weights.length <= 1;
+  terminalStyle($('#font-preview'), { fontWeight: String(weight) });
 }
 
 function showRange(input, value) {
@@ -1093,11 +1127,14 @@ function saveAppearance(patch) {
 }
 
 $('#look-cards').addEventListener('change', (e) => {
-  saveAppearance({ look: { ...defaultLook, id: e.target.value, font: draftLook.font } });
+  saveAppearance({ look: { ...defaultLook, id: e.target.value, font: draftLook.font, weight: draftLook.weight } });
 });
 $('#reset-look').addEventListener('click', () => saveAppearance({ look: defaultLook }));
 $('#look-font').addEventListener('change', (e) => {
-  saveAppearance({ look: { font: e.target.value } });
+  saveAppearance({ look: { font: e.target.value, weight: null } });
+});
+$('#look-weight').addEventListener('change', (e) => {
+  saveAppearance({ look: { weight: Number(e.target.value) } });
 });
 for (const input of ranges) {
   input.addEventListener('input', () => showRange(input, input.value));
@@ -1137,6 +1174,7 @@ function openSettings() {
 
 async function closeSettings() {
   $('#look-font').blur();
+  $('#look-weight').blur();
   const previousError = lookError.textContent;
   await pendingLook;
   if (lookError.textContent && lookError.textContent !== previousError) return;

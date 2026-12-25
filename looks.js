@@ -1,6 +1,7 @@
 // 윈도우 터미널 겉모습. 여기 함수들은 파일을 건드리지 않는다 — 읽고 쓰는 일은 main.js 가 한다
 const PROFILE_GUID = '{7c1a4c1e-5d0b-4c52-9a57-c1a0de1a0c01}';
 const THEME_NAME = 'Claude Launcher';
+const DEFAULT_FONT = 'Sarasa Mono K';
 
 // 그룹마다 색 번호를 하나씩 준다. 이미 받은 번호는 그대로 두고, 새 그룹은 비어 있는 가장 앞 번호를 받는다
 function assignColors(groups, prev = {}) {
@@ -66,8 +67,9 @@ function applyLook(wt, look, custom, { imagePath, iconPath, before = {} }) {
     commandline: 'powershell.exe',
     colorScheme: look.scheme.name,
     font: {
-      face: custom.font || 'NanumGothicCoding',
+      face: custom.font || DEFAULT_FONT,
       size: clamp(custom.fontSize, 8, 28, look.fontSize),
+      weight: clamp(custom.weight, 100, 900, 400),
       cellHeight: look.cellHeight
     },
     padding,
@@ -96,4 +98,4 @@ function applyLook(wt, look, custom, { imagePath, iconPath, before = {} }) {
   return out;
 }
 
-module.exports = { PROFILE_GUID, assignColors, pickSolo, tabColor, byGroup, applyLook };
+module.exports = { PROFILE_GUID, DEFAULT_FONT, assignColors, pickSolo, tabColor, byGroup, applyLook };

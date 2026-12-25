@@ -27,15 +27,17 @@ function translateSlimButton(slim) {
 
 function setSlim(slim) {
   if (document.body.classList.contains('slim') === slim) return;
+  const session = document.activeElement.closest('.session');
   document.body.classList.toggle('slim', slim);
   translateSlimButton(slim);
   slimButton.setAttribute('aria-expanded', String(!slim));
-  if (slim && !document.activeElement.matches('.session')) list.scrollTop = 0;
-  document.activeElement.closest('.session')?.scrollIntoView({ block: 'nearest' });
+  if (slim && !session) list.scrollTop = 0;
+  if (slim && session) session.querySelector('.session-focus').focus({ preventScroll: true });
+  session?.scrollIntoView({ block: 'nearest' });
 }
 
 slimButton.addEventListener('mousedown', event => {
-  if (document.activeElement.matches('.session')) event.preventDefault();
+  if (document.activeElement.closest('.session')) event.preventDefault();
 });
 
 slimButton.addEventListener('click', async () => {
@@ -46,7 +48,7 @@ slimButton.addEventListener('click', async () => {
   try {
     await window.api.setSlim(slim);
   } catch {
-    if (version === slimVersion) notify(t('옆 목록 너비를 저장하지 못했습니다'));
+    if (version === slimVersion) notify(t('사이드바 너비를 저장하지 못했습니다'));
   } finally {
     savingSlim--;
   }
@@ -55,8 +57,10 @@ slimButton.addEventListener('click', async () => {
 function notify(message) {
   clearTimeout(noticeTimer);
   notice.textContent = message;
-  noticeTimer = setTimeout(() => { notice.textContent = ''; }, 2500);
+  noticeTimer = setTimeout(() => { notice.textContent = ''; }, message.length >= 25 ? 5000 : 2500);
 }
+
+window.api.onNotice(text => notify(text));
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -90,22 +94,26 @@ function firstTwo(title) {
   return short;
 }
 
-function sessionButton({ pid, dir, title, name, status, group, color }) {
+function sessionRow({ pid, dir, title, name, status, group, color, model, managed }) {
   const state = status === 'waiting' ? 'waiting' : status === 'busy' ? 'busy' : 'idle';
   const label = { waiting: t('답 기다림'), busy: t('작업 중'), idle: t('켜짐') }[state];
-  const button = document.createElement('button');
-  button.className = 'session ' + state;
+  const modelName = model || t('기본값');
+  const modelLabel = t('모델: {name}', { name: modelName });
+  const row = element('div', 'session ' + state, '');
+  if (group) row.classList.add('grouped');
+  if (!managed) row.classList.add('unmanaged');
+  row.title = [title, name, label, modelLabel].filter(Boolean).join('\n');
+  row.addEventListener('contextmenu', event => {
+    event.preventDefault();
+    window.api.sessionMenu(pid, true).catch(() => {});
+  });
+
+  const button = element('button', 'session-focus', '');
   button.dataset.pid = pid;
-  if (group) button.classList.add('grouped');
-  button.append(colorStrip(color));
-  button.title = [title, name, label].filter(Boolean).join('\n');
-  button.setAttribute('aria-label', button.title.replaceAll('\n', ', '));
-  const lines = element('span', 'session-lines', '');
-  lines.append(element('strong', 'project-title', title));
-  if (name) lines.append(element('span', 'conversation', name));
+  button.setAttribute('aria-label', row.title.replaceAll('\n', ', '));
   const badge = element('span', 'session-state', '');
   badge.append(element('span', 'state-label', label), element('span', 'short-title', firstTwo(title)));
-  button.append(lines, badge);
+  button.append(element('strong', 'project-title', title), badge);
   button.addEventListener('click', async () => {
     try {
       if (await window.api.focusSession(pid, dir)) return;
@@ -114,7 +122,19 @@ function sessionButton({ pid, dir, title, name, status, group, color }) {
     }
     notify(t('탭으로 이동하지 못했습니다'));
   });
-  return button;
+  const change = element('button', 'session-model', '');
+  change.append(element('span', 'model-name', modelName));
+  change.title = modelLabel + '\n' + t('모델 바꾸기');
+  change.setAttribute('aria-label', change.title);
+  change.addEventListener('click', () => window.api.sessionMenu(pid, false).catch(() => {}));
+
+  const close = element('button', 'session-close', '×');
+  close.title = t('끄기');
+  close.setAttribute('aria-label', close.title);
+  close.addEventListener('click', () => window.api.closeSession(pid).catch(() => {}));
+  row.append(colorStrip(color), button, change, close);
+  if (name) row.append(element('span', 'conversation', name));
+  return row;
 }
 
 document.querySelector('#show-launcher').addEventListener('click', async () => {
@@ -157,36 +177,48 @@ list.addEventListener('mouseleave', () => {
   quick.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
 });
 
-function setLaunching(button, busy) {
+function setLaunching(row, busy) {
+  const button = row.querySelector('.launch');
   button.disabled = busy;
+  row.querySelector('.quick-menu').disabled = busy;
   const label = busy ? t('켜는 중') : t('켜기');
   button.setAttribute('aria-label', busy ? label : button.title);
   button.replaceChildren(element('span', 'full-title', label), element('span', 'short-title', busy ? '…' : t('켜기')));
 }
 
-async function launch(dir) {
+function markLaunching(dir, focus = false) {
   if (pending.has(dir)) return;
   const row = () => [...quick.children].find(node => node.dataset.dir === dir);
   const current = row();
   if (!current) return;
-  const choose = current.querySelector('.choose');
-  select(choose);
-  choose.focus({ preventScroll: true });
-  setLaunching(current.querySelector('.launch'), true);
+  if (focus) {
+    const choose = current.querySelector('.choose');
+    select(choose);
+    choose.focus({ preventScroll: true });
+  }
+  setLaunching(current, true);
 
   function reset() {
     if (pending.get(dir) !== timer) return;
+    clearTimeout(timer);
     pending.delete(dir);
     const target = row();
-    if (target) setLaunching(target.querySelector('.launch'), false);
+    if (target) setLaunching(target, false);
   }
   const timer = setTimeout(reset, 15000);
   pending.set(dir, timer);
+  return reset;
+}
+
+window.api.onLaunching(dir => { markLaunching(dir); });
+
+async function launch(dir) {
+  const reset = markLaunching(dir, true);
+  if (!reset) return;
   try {
     await window.api.launchFromList(dir);
     refresh();
   } catch {
-    clearTimeout(timer);
     reset();
     notify(t('켜지 못했습니다'));
   }
@@ -201,14 +233,14 @@ function quickRow({ dir, title, favorite, color }) {
   choose.setAttribute('aria-pressed', String(selectedDir === dir));
 
   const star = element('button', 'quick-star' + (favorite ? ' on' : ''), favorite ? '★' : '☆');
-  star.title = favorite ? t('별표 빼기') : t('별표 붙이기');
+  star.title = favorite ? t('즐겨찾기 해제') : t('즐겨찾기');
   star.setAttribute('aria-label', `${title} ${star.title}`);
   star.addEventListener('click', async () => {
     try {
       await window.api.setFavorite(dir, !favorite);
-      notify(favorite ? t('별표를 뺐습니다') : t('별표를 붙였습니다'));
+      notify(favorite ? t('즐겨찾기에서 뺐습니다') : t('즐겨찾기에 넣었습니다'));
     } catch {
-      notify(t('별표를 바꾸지 못했습니다'));
+      notify(t('즐겨찾기를 바꾸지 못했습니다'));
     }
     refresh();
   });
@@ -225,9 +257,18 @@ function quickRow({ dir, title, favorite, color }) {
 
   const button = element('button', 'launch', '');
   button.title = t('{name} 켜기', { name: title });
-  setLaunching(button, pending.has(dir));
   button.addEventListener('click', () => launch(dir));
-  row.append(colorStrip(color), star, choose, button);
+  const menu = element('button', 'quick-menu', '▾');
+  menu.title = t('켜는 방법 고르기');
+  menu.setAttribute('aria-label', menu.title);
+  function openMenu(event) {
+    event.preventDefault();
+    if (!pending.has(dir)) window.api.quickMenu(dir).catch(() => {});
+  }
+  menu.addEventListener('click', openMenu);
+  row.addEventListener('contextmenu', openMenu);
+  row.append(colorStrip(color), star, choose, button, menu);
+  setLaunching(row, pending.has(dir));
   return row;
 }
 
@@ -242,25 +283,29 @@ function renderRunning(items) {
       if (item.group) heading.prepend(colorStrip(item.color));
       content.append(heading);
     }
-    content.append(sessionButton(item));
+    content.append(sessionRow(item));
   }
   if (!items.length) {
     const empty = element('p', 'live-empty', '');
     empty.append(element('span', 'full-empty', t('켜진 프로젝트가 없습니다')), element('span', 'short-title', t('없음')));
     content.append(empty);
   }
-  document.querySelector('#count').textContent = items.length;
+  document.querySelector('#count').textContent = new Set(items.map(item => item.dir)).size; // 같은 프로젝트를 여러 탭으로 켜도 하나로 센다
   running.replaceChildren(content);
 }
 
 function visibleRows() {
-  return [...list.querySelectorAll('.session, #quick:not([hidden]) .choose')].filter(row => row.offsetWidth);
+  return [...list.querySelectorAll('.session-focus, #quick:not([hidden]) .choose')].filter(row => row.offsetWidth);
+}
+
+function rowButton(active) {
+  return active.closest('.session, .quick-row')?.querySelector('.session-focus, .choose') || active;
 }
 
 function render(items) {
   const scroll = list.scrollTop;
   const active = document.activeElement;
-  const chosen = active.closest('.quick-row')?.querySelector('.choose') || active;
+  const chosen = rowButton(active);
   const index = visibleRows().indexOf(chosen);
   const dirs = new Set(items.quick.map(item => item.dir));
   for (const [dir, timer] of pending) {
@@ -272,16 +317,17 @@ function render(items) {
   renderRunning(items.running);
   quick.replaceChildren(...items.quick.map(quickRow));
   document.querySelector('#star-count').textContent = items.quick.filter(item => item.favorite).length;
-  if (!items.quick.length) quick.append(element('p', 'live-empty', t('별표하면 여기에 보입니다')));
+  if (!items.quick.length) quick.append(element('p', 'live-empty', t('즐겨찾기에 넣으면 여기에 보입니다')));
   if (index >= 0) {
     const rows = visibleRows();
     const same = rows.find(row => chosen.dataset.pid
       ? row.dataset.pid === chosen.dataset.pid
       : row.dataset.dir === chosen.dataset.dir);
-    const target = same && active.matches('.launch') ? same.nextElementSibling
-      : same && active.matches('.quick-star') ? same.previousElementSibling : same;
+    const action = ['.session-model', '.session-close', '.quick-star', '.launch', '.quick-menu'].find(sel => active.matches(sel));
+    const target = action && same?.parentElement.querySelector(action);
     const fallback = document.body.classList.contains('slim') ? slimButton : toggle;
-    (target || rows[Math.min(index, rows.length - 1)] || fallback).focus({ preventScroll: true });
+    const next = target?.offsetWidth && !target.disabled ? target : same || rows[Math.min(index, rows.length - 1)] || fallback;
+    next.focus({ preventScroll: true });
   }
   list.scrollTop = scroll;
   document.activeElement.closest('.session')?.scrollIntoView({ block: 'nearest' });
@@ -294,12 +340,13 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   const active = document.activeElement;
   const down = event.key === 'ArrowDown';
-  const index = rows.indexOf(active.closest('.quick-row')?.querySelector('.choose') || active);
+  const index = rows.indexOf(rowButton(active));
   let next = index < 0 ? (down ? 0 : rows.length - 1) : index + (down ? 1 : -1);
   if (active === toggle) next = running.querySelectorAll('.session').length - (down ? 0 : 1);
   const row = rows[Math.max(0, Math.min(next, rows.length - 1))];
   if (row.matches('.choose')) select(row);
   row.focus();
+  row.closest('.session')?.scrollIntoView({ block: 'nearest' });
 });
 
 document.addEventListener('languagechange', () => {

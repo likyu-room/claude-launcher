@@ -5,6 +5,7 @@
   --small: var(--font-small);
   --round: 5px;
   --live-row: 24px;
+  --live-action: 20px;
   --slim-row: 34px;
 }
 .live-window button {
@@ -15,7 +16,7 @@
   font: inherit;
   cursor: pointer;
 }
-.live-window button:focus-visible {
+.live-window button:not(.session-focus):focus-visible, .session:has(.session-focus:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -83,7 +84,7 @@
   transform: rotate(-45deg);
 }
 #toggle-quick[aria-expanded="true"]::after { transform: rotate(45deg); }
-.live-group, .session-lines > *, .quick-title {
+.live-group, .project-title, .conversation, .model-name, .state-label, .quick-title {
   display: block;
   white-space: nowrap;
   overflow: hidden;
@@ -98,7 +99,7 @@
   line-height: 16px;
   color: var(--text-dim);
 }
-.live-window .session, .quick-row, .live-window .choose {
+.quick-row, .live-window .choose {
   display: flex;
   min-height: var(--live-row);
   align-items: center;
@@ -106,13 +107,34 @@
   text-align: left;
   border-radius: var(--round);
 }
-.live-window .session {
-  width: 100%;
-  padding: var(--space-xxs) 5px;
-  justify-content: space-between;
+.live-window:not(.slim) #running {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
 }
+.live-window .session {
+  --model-width: 64px;
+  --state-width: 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--model-width) var(--state-width);
+  grid-template-rows: 22px;
+  align-items: center;
+  column-gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-xs) var(--space-xxs) 9px;
+  border-radius: var(--round);
+}
+.session .session-focus {
+  grid-area: 1 / 1 / 2 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+  text-align: left;
+  outline: none;
+}
+/* 대화 이름과 빈 곳도 누르면 탭으로 이동한다. 모델과 끄기 단추는 그 위에 둔다. */
+.session-focus::after { content: ""; position: absolute; inset: 0; }
 .live-group, .session, .quick-row { position: relative; }
-.session:where(:not(.grouped)):has(.tab-color) { padding-left: 9px; }
 .tab-color {
   position: absolute;
   inset: 1px auto 1px 0;
@@ -125,28 +147,84 @@
   background: var(--bg-hover);
 }
 .session:active, .quick-row:has([aria-pressed="true"]) { background: var(--accent-soft); }
-.session-lines, .choose { min-width: 0; }
-.project-title, .quick-title { line-height: 16px; font-weight: 600; }
-.conversation, .session-state, .quick-row .launch {
+.choose { min-width: 0; }
+.project-title, .quick-title { line-height: 18px; font-weight: 600; }
+.conversation, .session-state, .quick-row :is(.launch, .quick-menu) {
   font-size: var(--small);
   line-height: 14px;
   color: var(--text-dim);
 }
-.session-state, .quick-row .launch {
+.session-state, .quick-row :is(.launch, .quick-menu) {
   flex: none;
   padding: var(--space-xxs) var(--space-xs);
   border-radius: var(--round);
   font-weight: 700;
 }
+.slim .session-focus { display: flex; }
+.session .conversation { grid-column: 1 / -1; }
+.live-window:not(.slim) .session-state {
+  grid-column: 3;
+  padding-inline: 0;
+  text-align: center;
+}
+.live-window:not(.slim) .session:is(:hover, :focus-within) .session-state { opacity: 0; }
 .idle .session-state { background: var(--working-bg); color: var(--working); }
 .busy .session-state { background: var(--working); color: var(--bg-elev); }
 .waiting .session-state { background: var(--waiting-bg); color: var(--waiting); }
+.session .session-model {
+  --model-pad: var(--space-xs);
+  grid-area: 1 / 2;
+  justify-self: start;
+  position: relative;
+  display: flex;
+  align-items: center;
+  /* 칸 사이의 간격을 여백으로 써서 모델 이름의 시작선을 유지한다. */
+  margin-inline: calc(-1 * var(--model-pad));
+  padding-inline: var(--model-pad);
+  min-width: 0;
+  max-width: stretch;
+  height: var(--live-action);
+  font-size: var(--small);
+  line-height: 14px;
+  border-radius: var(--round);
+  color: var(--text);
+}
+.session:not(.unmanaged) .session-model::after { content: "▾"; flex: none; }
+.session .session-close {
+  grid-area: 1 / 3;
+  position: relative;
+  justify-self: center;
+  width: var(--live-action);
+  height: var(--live-action);
+  border-radius: var(--round);
+  font-size: var(--font-title);
+  color: var(--error);
+  opacity: 0;
+  pointer-events: none;
+}
+.session:is(:hover, :focus-within) .session-close { opacity: 1; pointer-events: auto; }
+.session:not(.unmanaged) .session-model:is(:hover, :focus-visible),
+.session .session-close:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--text) 10%, var(--bg-hover));
+}
+@media (max-width: 214px) {
+  .live-window:not(.slim) #running { margin-inline: calc(-1 * var(--space-xs)); }
+  .live-window:not(.slim) .session {
+    --model-width: 50px;
+    --state-width: 47px;
+    column-gap: var(--space-xxs);
+    padding-right: 0;
+  }
+  .session .session-model { --model-pad: var(--space-xxs); font-size: 10px; letter-spacing: -0.02em; }
+  .session-model::after { display: none; } /* 버전 숫자가 잘리지 않게 자리를 내준다 */
+  .session .state-label { letter-spacing: -0.04em; }
+}
 .quick-row { gap: 0; padding-left: 7px; }
 .live-window .choose { flex: 1; gap: var(--space-xxs); padding-right: var(--space-xs); }
 /* 별표가 없는 줄은 마우스를 올리거나 키보드로 들어왔을 때만 ☆를 보인다. 자리는 늘 비워 둔다 */
 .live-window .quick-star {
   flex: none;
-  width: 20px;
+  width: var(--live-action);
   align-self: stretch;
   color: var(--text-dim);
   opacity: 0;
@@ -154,15 +232,22 @@
 .live-window .quick-star.on { color: var(--favorite); }
 .quick-star.on, .quick-row:is(:hover, :focus-within) .quick-star { opacity: 1; }
 .live-window .quick-star:hover { color: var(--favorite); background: var(--accent-soft); border-radius: var(--round); }
-.quick-row .launch {
+.quick-row :is(.launch, .quick-menu) {
   min-height: 22px;
   padding-inline: var(--space-sm);
   background: var(--bg-elev);
   color: var(--accent);
   border: 1px solid var(--border);
 }
-.launch:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
-.quick-row .launch:disabled { color: var(--text-dim); cursor: default; }
+.live-window:not(.slim) .launch { border-radius: var(--round) 0 0 var(--round); }
+.quick-row .quick-menu {
+  width: var(--live-action);
+  padding: 0;
+  border-left: 0;
+  border-radius: 0 var(--round) var(--round) 0;
+}
+.quick-row :is(.launch, .quick-menu):enabled:hover { background: var(--accent); color: var(--on-accent); }
+.quick-row :is(.launch, .quick-menu):disabled { color: var(--text-dim); cursor: default; }
 .live-empty {
   margin: var(--space-xs) 0;
   font-size: var(--font-label);
@@ -178,20 +263,25 @@
 }
 #notice:not(:empty) {
   position: fixed;
-  inset: 0 var(--close-width) auto 0;
+  inset: 0 calc(2 * var(--close-width)) auto 0;
   display: grid;
   place-items: center;
-  height: var(--bar-height);
+  min-height: var(--bar-height);
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-xs);
+  line-height: 15px;
   background: var(--bg-hover);
   text-align: center;
   font-size: var(--small);
-  pointer-events: none;
 }
 
 .short-title, .grouped .tab-color,
 .slim .live-bar h1, .slim #close-live, .slim #sessions h2:first-child, .slim .full-title, .slim .quick-title, .slim .quick-star,
 .slim .quick-row:not(:has(.quick-star.on)), .slim #sessions:not(:has(.quick-star.on)) h2,
-.slim .live-group, .slim .session-lines, .slim .state-label,
+.slim .live-group, .slim .project-title, .slim .conversation, .slim .state-label,
+.slim .session-model, .slim .session-close, .slim .quick-menu,
 .slim .full-empty, .slim #quick .live-empty, .slim .quick-row .launch, .slim #show-launcher { display: none; }
 
 /* 처음 열거나 펼칠 때 창 너비가 따라오기 전까지 긴 줄을 감춘다. */
@@ -211,9 +301,11 @@
   gap: var(--space-xs);
 }
 .live-window.slim .session {
+  display: flex;
   height: var(--slim-row);
   padding: 0 0 0 var(--space-sm);
 }
+.slim .session-focus { width: 100%; height: 100%; padding: 0; }
 .slim .tab-color, .slim .short-title { display: block; }
 .slim .session-state {
   display: grid;
@@ -239,17 +331,15 @@
   background: var(--waiting);
   color: var(--waiting-bg);
 }
-.slim .session:hover, .slim .session:focus-visible {
+.slim .session:hover, .slim .session:has(.session-focus:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 0;
 }
 .slim #notice:not(:empty) {
   inset: var(--bar-height) 0 auto;
-  height: auto;
+  max-height: calc(100% - var(--bar-height));
   padding: var(--space-xs) var(--space-xxs);
-  line-height: 15px;
   word-break: keep-all;
-  overflow-wrap: anywhere;
   color: var(--error);
 }
 

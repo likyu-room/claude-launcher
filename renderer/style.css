@@ -136,7 +136,7 @@ select, input[type="text"], input[type="search"] {
   justify-content: space-between;
   gap: var(--space-md);
 }
-.language-picker select, #theme, #sort, #terminal, #look-font, #setup-list select {
+.language-picker select, #theme, #sort, #terminal, #look-font, #look-weight, #setup-list select {
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -670,6 +670,7 @@ dialog.backdrop {
 .look-ranges input { width: 100%; margin: 0; }
 #font-intro { margin: var(--space-xs) 0 var(--space-md); }
 #font-preview {
+  margin-top: var(--space-md);
   padding: 8px 10px;
   border-radius: 8px;
   overflow: hidden;
@@ -764,7 +765,7 @@ dialog.backdrop {
 .batch-row small { margin-left: auto; white-space: nowrap; }
 #batch-help { display: block; margin: 3px 0 0 28px; }
 #batch .modal-actions { gap: 8px; }
-button:disabled, #batch-launch:disabled, .settings-section select:disabled {
+button:disabled, #batch-launch:disabled, .settings-section select:disabled, #look-weight:disabled {
   background: var(--bg-hover);
   color: var(--text-dim);
   outline: 1px dashed var(--border);
@@ -778,7 +779,7 @@ input:is([type="checkbox"], [type="radio"]):disabled {
   outline-offset: -1px;
 }
 input[type="radio"]:disabled { border-radius: 50%; }
-#search:focus-visible, body input:focus-visible, body select:focus-visible, #theme:focus-visible, #look-font:focus-visible, #terminal:focus-visible {
+#search:focus-visible, body input:focus-visible, body select:focus-visible, #theme:focus-visible, #look-font:focus-visible, #look-weight:focus-visible, #terminal:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
